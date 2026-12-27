@@ -74,7 +74,7 @@ describe('createNotices', () => {
     expect(onOpen).toHaveBeenCalledWith({ project: SHOP, ticket: 7 });
   });
 
-  it('says nothing while Office is in front', async () => {
+  it('says nothing while Debrief is in front', async () => {
     const notices = await open();
     isFront = true;
     notices.tell(SHOP, board('go'), board(null));

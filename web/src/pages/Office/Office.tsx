@@ -149,7 +149,7 @@ export const Office = () => {
     chosen ?? (latest ? { kind: 'project', path: latest } : null);
   const hints = useMemo(() => {
     const names = projects.data?.map(({ name }) => name.slice(0, MOST_HINTS));
-    return ['Claude', 'Office', ...(names ?? [])].slice(0, MOST_HINTS);
+    return ['Claude', 'Debrief', ...(names ?? [])].slice(0, MOST_HINTS);
   }, [projects.data]);
   const nameProject = (wanted: string) =>
     projects.data?.find(({ path }) => isSameFolder(path, wanted))?.name ??
@@ -258,7 +258,7 @@ export const Office = () => {
         <Rail tab={tab} marks={marks} onTab={setTab} />
         <div className='middle'>
           <header className='board-head'>
-            <h1>Office of The Agents</h1>
+            <h1>Debrief</h1>
             {app.data && <small className='version'>{app.data.version}</small>}
             <button type='button' className='jump-button' onClick={startJump}>
               Jump to anything

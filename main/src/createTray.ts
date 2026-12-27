@@ -22,7 +22,7 @@ export const createTray = ({ icon, describe, onOpen, onQuit }: Props) => {
       timer = setInterval(refresh, LOOK_EVERY);
       shown.setContextMenu(
         Menu.buildFromTemplate([
-          { label: 'Open Office of The Agents', click: onOpen },
+          { label: 'Open Debrief', click: onOpen },
           { label: 'Stop everything and quit', click: onQuit },
         ])
       );

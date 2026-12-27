@@ -9,7 +9,7 @@ const NEEDED = ['ggml-base.en.bin', 'bin/whisper-cli.exe'];
 const config: Configuration = {
   // Windows ties the taskbar icon to this name. The app sets the same one.
   appId: 'office',
-  productName: 'Office of The Agents',
+  productName: 'Debrief',
   files: ['out', 'resources/icon.ico'],
   asarUnpack: ['node_modules/@anthropic-ai/claude-agent-sdk-win32-x64'],
   extraResources: [{ from: WHISPER, to: 'whisper' }],
@@ -17,7 +17,7 @@ const config: Configuration = {
     target: { target: 'nsis', arch: 'x64' },
     icon: 'resources/icon.ico',
   },
-  // Nothing has to be compiled, and Office may be running from this folder.
+  // Nothing has to be compiled, and Debrief may be running from this folder.
   npmRebuild: false,
   publish: null,
   beforePack: () => {

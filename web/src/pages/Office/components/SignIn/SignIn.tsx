@@ -11,7 +11,7 @@ export const SignIn = () => {
 
   return (
     <main className='sign-in'>
-      <h1>Office of The Agents</h1>
+      <h1>Debrief</h1>
       <p>
         {waiting
           ? 'Your browser is open. Finish signing in there, and this window goes on by itself.'

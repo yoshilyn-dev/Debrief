@@ -11,7 +11,7 @@ const change = (project: string, next: Partial<Kept>) => {
   for (const listener of listeners) listener();
 };
 
-/** What you have ready to commit in each repository, until Office closes. */
+/** What you have ready to commit in each repository, until Debrief closes. */
 export const changesStore = {
   read,
   subscribe: (listener: () => void) => {
