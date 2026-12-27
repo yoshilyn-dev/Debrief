@@ -66,6 +66,38 @@ describe('createJobs', () => {
     expect(jobs.findMood()).toBe('quiet');
   });
 
+  it('leaves nothing when the app closes and the first program is gone', async () => {
+    const own = createProcesses();
+    const keep = vi.spyOn(own, 'keep');
+    const closing = createJobs({ checkFolder, processes: own });
+    const command = 'node server.cjs';
+    const { id } = await closing.start({ project, folder: '', command });
+    const say = () => closing.read(id).lines.join('\n');
+    await expect.poll(say, SOON).toMatch(/^\d+$/);
+    const pid = Number(say());
+    keep.mock.calls[0]?.[0].kill();
+    await expect.poll(() => closing.list()[0]?.state, SOON).not.toBe('running');
+    expect(isRunning(pid)).toBe(true);
+    await own.closeAll();
+    await expect.poll(() => isRunning(pid), SOON).toBe(false);
+  }, 20_000);
+
+  it('gives a command no input, and leaves its result alone', async () => {
+    write(
+      'ask.cjs',
+      "process.stdin.on('data', (part) => console.log('ate ' + part)).on('end', () => console.log('no input'))"
+    );
+    const asking = await run('node ask.cjs');
+    expect(await ended(asking.id)).toMatchObject({ state: 'done', code: 0 });
+    expect(say(asking.id)).toBe('no input');
+    const echo = await run('echo "a & b" %OS%&& echo two');
+    expect(await ended(echo.id)).toMatchObject({ state: 'done', code: 0 });
+    expect(jobs.read(echo.id).lines.map((line) => line.trim())).toEqual([
+      '"a & b" Windows_NT',
+      'two',
+    ]);
+  });
+
   it('tells when a command failed', async () => {
     const { id } = await run('node fail.cjs');
     expect(await ended(id)).toMatchObject({ state: 'failed', code: 3 });

@@ -21,7 +21,7 @@ type Job = {
 
 type Props = {
   checkFolder: (path: string) => Promise<void>;
-  processes: Pick<ReturnType<typeof createProcesses>, 'add' | 'end'>;
+  processes: Pick<ReturnType<typeof createProcesses>, 'add' | 'end' | 'keep'>;
 };
 
 const MOST_ENDED = 8;
@@ -59,13 +59,18 @@ export const createJobs = ({ checkFolder, processes }: Props) => {
     );
     if (old) jobs.delete(old.about.id);
     const child = processes.add(
-      spawn(command, {
+      // It waits for a line, because only what starts once it is kept is sure
+      // to end with the app.
+      spawn(`set /p _office=&${command}`, {
         cwd,
         shell: true,
         windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: ['pipe', 'pipe', 'pipe'],
       })
     );
+    // It can be stopped while it waits, and `exit` already tells that.
+    child.stdin.on('error', () => {});
+    processes.keep(child).then(() => child.stdin.end('1\r\n'));
     const output = createOutput();
     const id = randomUUID();
     const about: JobSchema = {
