@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isInside } from './isInside';
+import { isInside, isSame } from './isInside';
 
 describe('isInside', () => {
   it.each([
@@ -14,5 +14,13 @@ describe('isInside', () => {
   });
   it('knows a whole drive', () => {
     expect(isInside('D:\\work', 'd:\\')).toBe(true);
+  });
+});
+
+describe('isSame', () => {
+  it('takes another spelling, but not a folder inside or around it', () => {
+    expect(isSame('d:/WORK/shop/', 'D:\\work\\shop')).toBe(true);
+    expect(isSame('D:\\work\\shop\\src', 'D:\\work\\shop')).toBe(false);
+    expect(isSame('D:\\work', 'D:\\work\\shop')).toBe(false);
   });
 });

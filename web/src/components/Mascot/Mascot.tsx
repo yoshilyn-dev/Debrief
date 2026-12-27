@@ -17,7 +17,7 @@ const BLINK_FOR = 0.13;
 const GLANCES = [0, 0, 1, 0, 0, -1];
 const GLANCES_PER_SECOND = 0.6;
 
-type Props = { name: MascotName; pose?: Pose; scale?: 1 | 2 | 3 };
+type Props = { name: MascotName; pose?: Pose; scale?: 1 | 1.5 | 2 | 3 };
 
 export const Mascot = ({ name, pose = 'idle', scale = 2 }: Props) => {
   const ref = useRef<HTMLCanvasElement>(null);

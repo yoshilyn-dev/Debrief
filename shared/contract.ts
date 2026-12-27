@@ -178,6 +178,13 @@ export const requestSchemas = {
   notices: z.undefined(),
   setNotices: z.object({ on: z.boolean() }),
 
+  remote: z.undefined(),
+  turnRemote: z.object({ on: z.boolean() }),
+  startPairing: z.undefined(),
+  removeDevice: z.object({ id: z.uuid() }),
+  /** The phone page is in front, so that device needs no notification. */
+  phoneLooking: z.object({ looking: z.boolean() }),
+
   transcribe: z.object({
     audio: z.instanceof(Float32Array),
     hints: z.array(z.string().max(60)).max(60),
@@ -277,6 +284,21 @@ export type TerminalSchema = {
   isBusy: boolean;
   /** Seen from the project. Empty is the project itself. */
   folder: string;
+};
+
+/** The way in for paired phones. */
+export type RemoteSchema = {
+  on: boolean;
+  /** Where a phone opens Debrief. Null while it is off. */
+  address: string | null;
+  /** What you have to do before it can be turned on. Empty when all is well. */
+  problem: string;
+  devices: {
+    id: string;
+    name: string;
+    pairedAt: number;
+    lastSeen: number | null;
+  }[];
 };
 
 type SpanSchema = {
@@ -425,6 +447,12 @@ export type RequestResult = {
   usage: UsageSchema;
   notices: { on: boolean };
   setNotices: null;
+  remote: RemoteSchema;
+  turnRemote: null;
+  /** The code is after `#`, so it never lands in a log. */
+  startPairing: { url: string; until: number };
+  removeDevice: null;
+  phoneLooking: null;
   transcribe: { text: string };
 };
 

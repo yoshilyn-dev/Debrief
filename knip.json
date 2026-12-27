@@ -1,5 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["web/src/main.tsx", "web/public/*.js"],
+  "entry": ["web/src/{main,phone}.tsx", "web/{public,phone}/*.js"],
   "project": ["{main,preload,shared,web}/**/*.{ts,tsx,js}"]
 }

@@ -56,6 +56,15 @@ describe('createProjects', () => {
     const list = await create('one.json').list();
     expect(list).toMatchObject([{ lastUsed: 9, branch: null, changed: null }]);
   });
+  it('lists the trusted ones, without those you took off', async () => {
+    const projects = create('trusted.json');
+    await projects.add(shop);
+    expect(await projects.listTrusted()).toEqual([blog.toUpperCase()]);
+    await projects.trust(shop);
+    expect(await projects.listTrusted()).toContain(shop);
+    await projects.remove(shop);
+    expect(await projects.listTrusted()).toEqual([blog.toUpperCase()]);
+  });
   it('remembers what you add and take off, whatever the letter case', async () => {
     await create('two.json').add(shop);
     await create('two.json').remove(blog.toLowerCase());

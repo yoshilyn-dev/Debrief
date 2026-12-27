@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createRemoteAnswer } from './remoteRequests';
+
+import { type RequestName, requestSchemas } from '~shared/contract';
+
+const SHOP = 'C:\\work\\shop';
+const BLOG = 'C:\\work\\blog';
+const ALLOWED: RequestName[] = [
+  ...(['listProjects', 'listBoards', 'readBoard', 'listTickets'] as const),
+  ...(['readTicket', 'ticketChanges', 'usage', 'models'] as const),
+  ...(['answerAsk', 'createTicket', 'messageTicket', 'passTicket'] as const),
+  ...(['retryTicket', 'stopTicket', 'pauseBoard'] as const),
+  ...(['continueBoard', 'mergeTicket', 'phoneLooking'] as const),
+];
+const ASKS: Record<string, string> = { shop: SHOP, blog: BLOG };
+
+describe('createRemoteAnswer', () => {
+  const answer = vi.fn();
+  const ask = createRemoteAnswer({
+    answer,
+    listTrusted: async () => [SHOP],
+    findAsking: (askId) => ASKS[askId],
+  });
+
+  beforeEach(() => {
+    answer.mockReset().mockImplementation(async (name: RequestName) => ({
+      result: name === 'listBoards' ? [{ project: SHOP }] : null,
+    }));
+  });
+
+  it('passes on exactly the requests on the list', async () => {
+    const payload = { project: SHOP, askId: 'shop', choice: 'once' };
+    for (const name of [...Object.keys(requestSchemas), 'toString', '']) {
+      await ask(name, payload);
+    }
+    const passed = answer.mock.calls.map(([name]) => name);
+    expect(passed.toSorted()).toEqual(ALLOWED.toSorted());
+  });
+
+  it.each(['remote', 'turnRemote', 'startPairing', 'removeDevice'])(
+    'never lets a phone use %s',
+    async (name) => {
+      expect(await ask(name, undefined)).toHaveProperty('error');
+      expect(answer).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses projects you did not add or trust', async () => {
+    const refused = [BLOG, `${SHOP}\\src`, 'C:\\work', '\\\\evil\\share', ''];
+    for (const project of refused) {
+      const reply = await ask('createTicket', { project, text: 'Hi' });
+      expect(reply).toHaveProperty('error');
+    }
+    expect(await ask('readBoard', undefined)).toHaveProperty('error');
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it('uses your spelling of the folder, and keeps the rest', async () => {
+    const payload = { project: 'c:/WORK/shop/', ticket: 3, text: 'Hi' };
+    await ask('messageTicket', payload);
+    expect(answer).toHaveBeenCalledWith('messageTicket', {
+      ...payload,
+      project: SHOP,
+    });
+  });
+
+  it('only gives the boards of projects you trust', async () => {
+    const boards = [
+      { project: SHOP, working: 1, yours: 0 },
+      { project: BLOG, working: 0, yours: 1 },
+    ];
+    answer.mockResolvedValue({ result: boards });
+    expect(await ask('listBoards', undefined)).toEqual({ result: [boards[0]] });
+  });
+
+  it('takes "once" and "no", but not "always"', async () => {
+    const say = (askId: string, choice: string) =>
+      ask('answerAsk', { askId, choice });
+    expect(await say('shop', 'always')).toHaveProperty('error');
+    expect(answer).not.toHaveBeenCalled();
+    await say('shop', 'once');
+    await say('shop', 'no');
+    expect(answer).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses answers for a chat, or for a project you do not trust', async () => {
+    for (const askId of ['chat', 'blog']) {
+      const reply = await ask('answerAsk', { askId, choice: 'once' });
+      expect(reply).toHaveProperty('error');
+    }
+    expect(answer).not.toHaveBeenCalled();
+  });
+});

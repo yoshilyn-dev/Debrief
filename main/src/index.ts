@@ -4,8 +4,10 @@ import { pathToFileURL } from 'node:url';
 import {
   app,
   BrowserWindow,
+  dialog,
   Menu,
   net,
+  powerSaveBlocker,
   protocol,
   session,
   shell,
@@ -21,6 +23,7 @@ import { CLAUDE_FOLDER } from './claude/claudeFolder';
 import { createClaude } from './claude/createClaude';
 import { readTrusted } from './claude/readTrusted';
 import { createCopies } from './copies/createCopies';
+import { createAnswer } from './createAnswer';
 import { createNotices } from './createNotices';
 import { createProcesses } from './createProcesses';
 import { createTheme } from './createTheme';
@@ -32,6 +35,12 @@ import { createTerminals } from './jobs/createTerminals';
 import { startVscode } from './jobs/startVscode';
 import { createChanges } from './projects/createChanges';
 import { createProjects } from './projects/createProjects';
+import { createDevices } from './remote/createDevices';
+import { createPairing } from './remote/createPairing';
+import { createPush } from './remote/createPush';
+import { createRemote } from './remote/createRemote';
+import { createTailscale } from './remote/createTailscale';
+import { createRemoteAnswer } from './remote/remoteRequests';
 import { createTranscriber } from './voice/createTranscriber';
 
 const PAGE = 'app://office/index.html';
@@ -40,6 +49,7 @@ const DEV_PAGE = import.meta.env.DEV
   ? process.env.ELECTRON_RENDERER_URL
   : undefined;
 const WEB = join(import.meta.dirname, '../renderer');
+const PHONE = join(import.meta.dirname, '../phone');
 
 // With the graphics card, Windows drew at most 60 frames a second.
 app.disableHardwareAcceleration();
@@ -159,6 +169,10 @@ const start = async () => {
       window.webContents.send('openTicket', ticket);
     },
   });
+  const devices = await createDevices(
+    join(app.getPath('userData'), 'devices.json')
+  );
+  const push = await createPush(join(app.getPath('userData'), 'push.json'));
   const window = openWindow(theme.findBackground());
   theme.follow(window);
   allowZoomOnly(window);
@@ -195,6 +209,8 @@ const start = async () => {
     checkFolder: projects.check,
     emit: (board, now, before) => {
       if (!window.isDestroyed()) window.webContents.send('board', board);
+      remote.tell(board);
+      remote.tellNews(board.project, now, before);
       notices.tell(board.project, now, before);
     },
   });
@@ -211,8 +227,25 @@ const start = async () => {
     return pressing.find((mood) => moods.includes(mood)) ?? 'quiet';
   };
   const transcribe = createTranscriber(WHISPER, processes.add);
-  handleRequests({
-    window,
+  const remote = createRemote({
+    devices,
+    pairing: createPairing(),
+    tailscale: createTailscale(),
+    push,
+    keepAwake: () => {
+      // The screen may still turn off.
+      const id = powerSaveBlocker.start('prevent-app-suspension');
+      return () => powerSaveBlocker.stop(id);
+    },
+    answer: createRemoteAnswer({
+      answer: (name, payload) => answer(name, payload),
+      listTrusted: projects.listTrusted,
+      findAsking: boards.findAsking,
+    }),
+    listTrusted: projects.listTrusted,
+    pages: PHONE,
+  });
+  const answer = createAnswer({
     claude,
     history,
     projects,
@@ -239,9 +272,18 @@ const start = async () => {
       app.relaunch();
       app.quit();
     },
+    chooseFolder: async () => {
+      const { filePaths } = await dialog.showOpenDialog(window, {
+        title: 'Add a folder',
+        buttonLabel: 'Add this folder',
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      return filePaths[0] ?? null;
+    },
+    remote,
     transcribe,
-    isOwnPage,
   });
+  handleRequests({ answer, isOwnPage });
 
   let quitting = false;
   const show = () => {
@@ -266,7 +308,7 @@ const start = async () => {
     quitting = true;
   });
   window.on('close', (event) => {
-    if (quitting || findMood() === 'quiet') return;
+    if (quitting || (findMood() === 'quiet' && !remote.read().on)) return;
     event.preventDefault();
     window.hide();
     tray.show();
@@ -276,7 +318,12 @@ const start = async () => {
     const saved = boards.closeAll();
     notices.closeAll();
     chats.closeAll();
-    await Promise.all([saved, terminals.closeAll(), processes.closeAll()]);
+    await Promise.all([
+      saved,
+      remote.closeAll(),
+      terminals.closeAll(),
+      processes.closeAll(),
+    ]);
     app.exit();
   });
 };

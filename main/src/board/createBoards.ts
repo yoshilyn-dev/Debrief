@@ -157,8 +157,10 @@ export const createBoards = (props: Props) => {
 
   const describe = (board: Board): BoardSchema => {
     const pages = openPages(board);
+    const { steps, routes, mascots, pauseAt } = board.flow;
     return {
       project: board.saved.project,
+      flow: { steps, routes, mascots, pauseAt },
       steps: pages.listSteps(),
       next: pages.countNext(),
       asks: board.asks,
@@ -965,6 +967,10 @@ export const createBoards = (props: Props) => {
     discard,
     pause,
     goPast,
+    /** The project whose agent asks this. */
+    findAsking: (askId: string) =>
+      [...ready].find((board) => board.asks.some(({ ask }) => ask.id === askId))
+        ?.saved.project,
     isTicketChat: (chatId: string) =>
       [...ready].some(({ saved }) =>
         saved.tickets.some(({ runs }) =>

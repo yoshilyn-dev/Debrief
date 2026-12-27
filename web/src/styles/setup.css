@@ -448,6 +448,10 @@
   cursor: pointer;
   transition: background-position 0.12s;
 }
+.switch:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .switch:checked {
   background-color: var(--ink);
   background-image: linear-gradient(var(--paper) 0 0);
@@ -568,6 +572,7 @@
 .setup-side :where(.portrait, .problem) + .buttons {
   margin-top: 12px;
 }
+.phone .button,
 .setup-side .portrait ~ .buttons .button {
   padding: 6px 14px;
   font-size: 14px;
@@ -607,6 +612,9 @@
 .setup-side :is(input, textarea):focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 0;
+}
+.setup-side .switch:focus-visible {
+  outline-offset: 2px;
 }
 .chips {
   display: flex;
@@ -697,6 +705,77 @@
 }
 .save-bar .problem {
   padding-bottom: 10px;
+}
+
+.phone {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 26px;
+  padding: 14px 16px 16px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.setup-side .phone h3,
+.setup-side .phone .field {
+  width: 100%;
+  margin: 0;
+}
+/* The text color of a filled button would not show around it. */
+.phone :focus-visible {
+  outline-color: var(--ink);
+}
+.phone a {
+  color: inherit;
+  text-decoration-color: var(--quiet);
+  text-underline-offset: 3px;
+}
+.phone a:hover {
+  text-decoration-color: currentColor;
+}
+/* Always dark on white, or a phone can't read it. */
+.qr {
+  width: min(100%, 232px);
+  background: #fff;
+  border-radius: 12px;
+  fill: #000;
+}
+.phone > p {
+  max-width: 100%;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.phone ul {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+.phone li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.phone li > p {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.phone li :is(b, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.phone li b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.phone fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.phone > p:empty {
+  /* Out of the row, but still there for screen readers. */
+  position: absolute;
 }
 
 .setup-side .short {

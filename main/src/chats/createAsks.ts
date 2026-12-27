@@ -99,6 +99,7 @@ export const createAsks = () => {
   const answer = ({ askId, ...rest }: RequestPayload<'answerAsk'>) => {
     const resolve = waiting.get(askId);
     if (!resolve) throw new Error('Claude is no longer waiting for this.');
+    waiting.delete(askId);
     resolve(rest);
   };
 

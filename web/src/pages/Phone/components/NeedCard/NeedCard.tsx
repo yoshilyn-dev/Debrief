@@ -1,0 +1,50 @@
+import { Answer } from '../Answer/Answer';
+import { Waiting } from '../Waiting/Waiting';
+
+import { Mascot } from '~/components/Mascot/Mascot';
+import type { Screen } from '~/hooks/useScreens';
+import { chooseMascot } from '~/utils/chooseMascot';
+import type { Need } from '~/utils/listNeeds';
+import { nameAgent } from '~shared/nameAgent';
+
+type Props = {
+  need: Need;
+  /** Empty when there is only one. */
+  projectName?: string;
+  onOpen: (screen: Screen) => void;
+};
+
+export const NeedCard = ({ need, projectName, onOpen }: Props) => {
+  const { board, id, agent, ticket, ask } = need;
+  const { project, flow } = board;
+  const name = nameAgent(agent);
+  const place = projectName ? `${projectName}, ticket ${id}` : `Ticket ${id}`;
+
+  return (
+    <article className='phone-card' aria-label={`${name}, ${place}`}>
+      <button
+        type='button'
+        className='phone-who'
+        onClick={() => onOpen({ kind: 'ticket', project, ticket: id })}
+      >
+        <span className='phone-ink'>
+          <Mascot name={chooseMascot(agent, flow)} pose='ask' scale={1} />
+        </span>
+        <b>{name}</b>
+        <span>{place}</span>
+      </button>
+      {ask ? (
+        <Answer project={project} ask={ask} who={name} />
+      ) : (
+        ticket && (
+          <Waiting
+            project={project}
+            ticket={ticket}
+            steps={flow.steps}
+            onChanges={() => onOpen({ kind: 'changes', project, ticket: id })}
+          />
+        )
+      )}
+    </article>
+  );
+};

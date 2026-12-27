@@ -454,9 +454,25 @@ describe('createBoards', () => {
     expect(waiting).toMatchObject({ ticket: 1, agent: 'backend' });
     expect(boards.findMood()).toBe('asking');
     expect(await boards.list()).toEqual([{ project, working: 2, yours: 1 }]);
-    asks.answer({ askId: waiting?.ask.id ?? '', choice: 'once' });
+    expect(boards.findAsking(waiting?.ask.id ?? '')).toBe(project);
+    expect(boards.findAsking('other')).toBeUndefined();
+    const askId = waiting?.ask.id ?? '';
+    asks.answer({ askId, choice: 'once' });
+    // From the phone and the window at the same moment.
+    expect(() => asks.answer({ askId, choice: 'no' })).toThrow('no longer');
     expect(await answered).toMatchObject({ behavior: 'allow' });
     await until(() => shown?.asks.length === 0);
+    const before = changes.length;
+    expect(() => asks.answer({ askId, choice: 'no' })).toThrow('no longer');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(changes).toHaveLength(before);
+  });
+
+  it('gives the phone what it needs of the setup, and no more', async () => {
+    const { steps, routes, mascots, pauseAt } = flow;
+    expect((await boards.read(project)).flow).toEqual({
+      ...{ steps, routes, mascots, pauseAt },
+    });
   });
 
   it('stops one agent, and goes on where it was', async () => {

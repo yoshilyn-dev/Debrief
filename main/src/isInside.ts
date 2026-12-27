@@ -7,3 +7,6 @@ const toKey = (path: string) => {
 
 export const isInside = (path: string, folder: string): boolean =>
   toKey(path).startsWith(toKey(folder));
+
+export const isSame = (one: string, other: string): boolean =>
+  toKey(one) === toKey(other);

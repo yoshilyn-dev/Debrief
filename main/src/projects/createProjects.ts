@@ -78,7 +78,7 @@ export const createProjects = (props: Props) => {
     return used;
   };
 
-  const list = async (): Promise<ProjectSchema[]> => {
+  const listShown = async () => {
     const [{ added, hidden }, used, hasTrust] = await Promise.all([
       store.read(),
       findLastUse(),
@@ -93,11 +93,26 @@ export const createProjects = (props: Props) => {
     const shown = [...all]
       .filter(([key, { path }]) => !gone.has(key) && existsSync(path))
       .sort(([, a], [, b]) => b.at - a.at);
+    return shown.map(([key, { path }]) => ({
+      path,
+      lastUsed: used.get(key)?.at ?? null,
+      trusted: hasTrust(path),
+    }));
+  };
+
+  const list = async (): Promise<ProjectSchema[]> => {
+    const shown = await listShown();
     return Promise.all(
-      shown.map(([key, { path }]) =>
-        describe(path, used.get(key)?.at ?? null, hasTrust(path))
+      shown.map(({ path, lastUsed, trusted }) =>
+        describe(path, lastUsed, trusted)
       )
     );
+  };
+
+  /** Without asking git, so it is quick enough for every request of a phone. */
+  const listTrusted = async () => {
+    const shown = await listShown();
+    return shown.filter(({ trusted }) => trusted).map(({ path }) => path);
   };
 
   const add = async (path: string): Promise<ProjectSchema> => {
@@ -159,5 +174,5 @@ export const createProjects = (props: Props) => {
     };
   };
 
-  return { list, add, remove, trust, check, detail };
+  return { list, listTrusted, add, remove, trust, check, detail };
 };

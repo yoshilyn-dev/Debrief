@@ -20,7 +20,13 @@ type Ticket = Pick<
 export type WholeBoard = Pick<BoardSchema, 'asks' | 'paused' | 'limit'> & {
   tickets: Ticket[];
 };
-type News = { ticket: number; title: string; body: string };
+type News = {
+  ticket: number;
+  title: string;
+  body: string;
+  /** Only when it is about a question. */
+  askId?: string;
+};
 
 /** Windows refuses a notification that is too long. */
 const LONGEST = 200;
@@ -70,7 +76,9 @@ export const listNews = (
     .filter(({ ask }) => !before.asks.some((old) => old.ask.id === ask.id))
     .flatMap((asked) => {
       const ticket = now.tickets.find(({ id }) => id === asked.ticket);
-      return ticket ? [tell([ticket], 'needs you', describeAsk(asked))] : [];
+      if (!ticket) return [];
+      const news = tell([ticket], 'needs you', describeAsk(asked));
+      return [{ ...news, askId: asked.ask.id }];
     });
   const yours = now.tickets
     .filter(({ id, state, need }) => {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { MdFile } from '../MdFile/MdFile';
 import { NoticeSwitch } from '../NoticeSwitch/NoticeSwitch';
+import { Phone } from '../Phone/Phone';
 
 import { Amount } from '~/components/Amount/Amount';
 import { Chips } from '~/components/Chips/Chips';
@@ -128,6 +129,7 @@ export const General = ({
         />
       </label>
       <NoticeSwitch />
+      <Phone />
       {agents.length > 0 && (
         <div className='field'>
           <h3>Your agents are these files</h3>

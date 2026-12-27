@@ -1,0 +1,859 @@
+/* The page and the cards on it are always each other's opposite. */
+.phone {
+  --paper: #fff;
+  --ink: #0e0e0e;
+  /* A touch leaves the hover on, also after you let go. */
+  --ink-hover: var(--ink);
+  --on: #f2f2ef;
+  --body: #2b2b2a;
+  --quiet: #5f5f5b;
+  --on-quiet: #5f5f5b;
+  --soft: #f1f1ee;
+  --soft-hover: #e2e2dd;
+  --edge: #c9c9c4;
+  --avatar: 40px;
+  /* The same at every width, or turning the Pad would lose your place. */
+  --side: max(16px, (100% - 760px) / 2);
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  -webkit-tap-highlight-color: transparent;
+}
+.phone-card,
+.phone-tick.now {
+  --paper: #161616;
+  --ink: #f2f2ef;
+  --ink-hover: var(--ink);
+  --on: #0e0e0e;
+  --body: #d6d6d1;
+  --quiet: #b4b4af;
+  --on-quiet: #b4b4af;
+  --soft: #2a2a2a;
+  --soft-hover: #3a3a39;
+  --edge: #5c5c5a;
+}
+:root[data-theme="dark"] .phone {
+  --paper: #0b0b0b;
+  --ink: #f2f2ef;
+  --on: #0e0e0e;
+  --body: #d6d6d1;
+  --quiet: #a8a8a3;
+  --on-quiet: #a8a8a3;
+  --soft: #1a1a1a;
+  --soft-hover: #2a2a2a;
+  --edge: #434343;
+}
+:root[data-theme="dark"] :is(.phone-card, .phone-tick.now) {
+  --paper: #f2f2ef;
+  --ink: #0e0e0e;
+  --on: #f2f2ef;
+  --body: #2b2b2a;
+  --quiet: #55554f;
+  --on-quiet: #55554f;
+  --soft: #e2e2dd;
+  --soft-hover: #dcdcd6;
+  --edge: #b4b4ae;
+}
+
+.phone-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.phone-home {
+  grid-area: 1 / 1;
+}
+.phone-over {
+  grid-area: 1 / 1 / -1 / -1;
+}
+.phone-pick {
+  display: none;
+}
+.phone :is(button, select, .button) {
+  min-height: 48px;
+}
+.phone :is([data-pressed], button:active) {
+  opacity: 0.6;
+}
+.phone .phone-field[data-pressed] {
+  background: var(--soft-hover);
+  opacity: 1;
+}
+.phone svg:not([shape-rendering]) {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.button:where(.phone *) {
+  padding: 0 18px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--on);
+  font-weight: 600;
+  text-align: center;
+}
+.button.second:where(.phone *) {
+  background: var(--soft-hover);
+  color: var(--ink);
+}
+.phone .button.line,
+.phone .button.line:hover {
+  background: none;
+  color: var(--ink);
+}
+.button:where(.phone *):disabled {
+  background: var(--ink);
+  color: var(--on);
+  opacity: 0.45;
+}
+.button.second:where(.phone *):disabled {
+  background: var(--soft-hover);
+  color: var(--ink);
+}
+.problem:where(.phone *) {
+  padding: 8px 4px;
+}
+/* Pressing long copies text on a phone, and this would cover the code. */
+.code button:where(.phone *) {
+  display: none;
+}
+.phone .code pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.phone .code pre code {
+  width: auto;
+  padding-right: 0;
+}
+/* The room to tap it, which moves nothing around it. */
+.phone .prose a {
+  padding-block: 12px;
+}
+/* Or the room of one would cover the other. */
+.phone .prose :has(> a ~ a) > a {
+  line-height: 44px;
+}
+li:has(> a, > p > a):where(.phone .prose *) {
+  padding-block: 9px;
+}
+
+.phone-start {
+  place-items: center;
+}
+.phone-pairing {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 12px;
+  padding: 24px max(24px, (100% - 460px) / 2) 32px;
+  overflow-y: auto;
+}
+.phone-pairing h1 {
+  font-size: 25px;
+  line-height: 1.2;
+}
+.phone-pairing p {
+  max-width: 46ch;
+  color: var(--quiet);
+}
+.problem p:where(.phone-pairing *) {
+  color: var(--ink);
+}
+.problem:where(.phone-pairing > *) {
+  padding: 4px 0;
+}
+.phone-pairing form {
+  display: grid;
+  gap: 8px;
+  max-width: 420px;
+  margin-top: 8px;
+}
+.phone-pairing label {
+  font-weight: 600;
+}
+.phone-pairing input {
+  min-height: 52px;
+  margin-bottom: 6px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.phone-pairing input::placeholder {
+  color: var(--quiet);
+}
+
+.phone-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px var(--side) 12px calc(var(--side) + 4px);
+}
+.phone-head h1 {
+  flex: 1;
+  min-width: 0;
+  font-weight: 650;
+  font-size: 25px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.phone-home > .phone-head h1 {
+  flex-shrink: 0;
+  flex-basis: auto;
+  white-space: nowrap;
+}
+.phone-icon:where(.phone-head > :first-child) {
+  margin-left: -6px;
+}
+.phone-choose {
+  max-width: 45%;
+  min-width: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  appearance: none;
+  background: var(--soft);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+  text-overflow: ellipsis;
+}
+.phone-choose option {
+  background: var(--paper);
+}
+.phone-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.phone-icon:disabled {
+  color: var(--quiet);
+}
+
+.phone-notices p {
+  padding: 2px calc(var(--side) + 4px) 10px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+.phone-notices .phone-offline {
+  margin: 0 var(--side) 10px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--soft-hover);
+  color: var(--ink);
+}
+.phone-notices b {
+  display: block;
+  font-weight: 600;
+}
+.phone-limit .button {
+  margin: 0 calc(var(--side) + 4px) 12px;
+}
+.problem:where(.phone-notices + *) {
+  padding: 0 calc(var(--side) + 4px) 10px;
+}
+
+.phone-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.phone-tab[hidden] {
+  display: none;
+}
+.phone-tab > :first-child {
+  flex: 1;
+  min-height: 0;
+}
+.phone-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 4px var(--side) 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.phone-label:is(h2, h3) {
+  margin: 18px 4px 8px;
+  color: var(--quiet);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+.phone-place {
+  padding: 0 4px;
+  color: var(--quiet);
+}
+
+.phone-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.phone-card {
+  padding: 8px 16px 16px;
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.phone-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  color: var(--quiet);
+  font-size: 14.5px;
+}
+.phone-who > :nth-child(n + 2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-who b {
+  flex: 0 1 auto;
+  color: var(--ink);
+  font-weight: 600;
+}
+.phone-who > :last-child {
+  flex: none;
+  max-width: 60%;
+  margin-left: auto;
+}
+.phone-ink {
+  flex: none;
+  /* The mascot's last two rows hang out of its own box. */
+  padding: 3px 3px 5px;
+  border-radius: 10px;
+  background: #0e0e0e;
+}
+.phone-card .ask {
+  padding: 0;
+  background: none;
+}
+.phone-card .ask h3,
+.phone-card .ask legend {
+  margin: 6px 0 8px;
+  padding: 0;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.ask h3 + p:where(.phone-card *) {
+  margin: 0;
+  color: var(--body);
+}
+.phone-card form {
+  padding-top: 6px;
+}
+.phone-card .exactly {
+  max-height: 40dvh;
+  margin-top: 8px;
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.phone-card .buttons {
+  flex-wrap: nowrap;
+}
+.buttons .button:where(.phone-card *) {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 50px;
+  white-space: normal;
+}
+.phone-card .stuck {
+  margin-top: 8px;
+}
+.phone-card .option {
+  grid-template-columns: 18px minmax(0, 1fr);
+  min-height: 52px;
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: var(--soft-hover);
+}
+.phone-card .option + .option {
+  margin-top: 8px;
+}
+.option b:where(.phone-card *) {
+  font-weight: 600;
+}
+.phone-card .option small {
+  color: var(--quiet);
+  font-size: 14px;
+}
+/* The whole field is the button, and its edge shows what you chose. */
+.phone-card .option:has(> [type="radio"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.phone-card .option > [type="radio"] {
+  position: absolute;
+  opacity: 0;
+}
+.phone-card .option:has(> [type="radio"]) small {
+  grid-column: 1;
+}
+.phone-card .option:has(input:checked) {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.phone-card .option input:not([type="text"]) {
+  width: 18px;
+  height: 18px;
+}
+/* The one before your own answer has no words that you can tap. */
+.phone-card div.option > [type="checkbox"] {
+  position: relative;
+}
+.phone-card div.option > [type="checkbox"]::after {
+  position: absolute;
+  inset: -17px -12px -17px -18px;
+  content: "";
+}
+.phone-card form:not(:has(:checked)) .buttons {
+  display: none;
+}
+.phone-card .option input[type="text"] {
+  min-height: 48px;
+  margin: -9px -14px -9px 0;
+  padding: 0;
+  background: none;
+  outline: 0;
+}
+
+.phone-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+li + li > .phone-row {
+  margin-top: 8px;
+}
+.phone-row .mascot,
+.phone-ink .mascot {
+  flex: none;
+}
+.phone-row > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.phone-row b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.phone-row span:where(.phone-row span span:not(.unseen)) {
+  display: block;
+  color: var(--quiet);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.phone-row .phone-number {
+  color: var(--quiet);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.phone-quiet {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 30px 20px;
+  border-radius: 20px;
+  background: var(--soft);
+  color: var(--quiet);
+  text-align: center;
+}
+.phone-quiet h2 {
+  font-size: 18px;
+}
+.phone-quiet > * {
+  max-width: 40ch;
+  overflow-wrap: anywhere;
+}
+.phone-quiet:where(.phone-start *, .phone-pick *) {
+  background: none;
+}
+.phone-quiet .button {
+  margin-top: 6px;
+}
+/* Most of the time it is there before you could read this. */
+.phone-loading {
+  animation: phone-appear 0.2s 0.3s backwards;
+}
+@keyframes phone-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.phone-say {
+  flex: none;
+  margin: 0 var(--side) 12px;
+}
+.phone-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 8px 4px;
+  color: var(--quiet);
+  font-size: 15px;
+}
+.phone-choice .phone-choose {
+  flex: 0 1 auto;
+  max-width: 70%;
+}
+.phone-say:not(:focus-within, .filled) .phone-choice {
+  display: none;
+}
+.phone-sent {
+  padding: 0 4px 8px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.phone-sent:empty {
+  display: none;
+}
+.phone-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 18px;
+  background: var(--soft);
+}
+.phone-field:focus-within {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.phone-field textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 30dvh;
+  padding: 12px 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  line-height: 24px;
+  resize: none;
+  field-sizing: content;
+}
+.phone-field textarea::placeholder {
+  color: var(--quiet);
+}
+.phone-field .phone-icon {
+  background: var(--ink);
+  color: var(--on);
+}
+.phone-field .phone-icon:disabled {
+  background: var(--soft-hover);
+  color: var(--quiet);
+}
+
+.phone-tabs {
+  display: grid;
+  grid-area: 2 / 1;
+  flex: none;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--soft-hover);
+}
+.phone-tabs button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 8px 0;
+  border-radius: 14px;
+  color: var(--quiet);
+  font-weight: 500;
+  font-size: 12.5px;
+}
+.phone-tabs [aria-current="page"] {
+  background: var(--soft-hover);
+  color: var(--ink);
+}
+.phone-tabs i {
+  position: absolute;
+  top: 5px;
+  left: calc(50% + 8px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--on);
+  font-weight: 700;
+  font-size: 11.5px;
+  font-style: normal;
+  line-height: 18px;
+  text-align: center;
+}
+/* The keyboard is open, and what you type needs the room. */
+@media (max-height: 460px) {
+  .phone-page:has(textarea:focus) > .phone-notices {
+    display: none;
+  }
+}
+@media (max-height: 460px) and (width < 1000px) {
+  .phone:has(textarea:focus) > .phone-tabs,
+  .phone-page:has(textarea:focus) > .phone-head {
+    display: none;
+  }
+}
+
+.phone-steps {
+  display: flex;
+  gap: 12px;
+  padding: 0 16px 16px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.phone-steps > section {
+  flex: 0 0 calc(100% - 30px);
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--soft);
+  overflow-y: auto;
+  scroll-snap-align: center;
+  scrollbar-width: none;
+}
+.phone-steps h2 {
+  margin-bottom: 10px;
+  font-size: 16px;
+  line-height: 22px;
+}
+.phone-steps section > p {
+  color: var(--quiet);
+}
+.phone-perch {
+  margin: 2px 0 0 12px;
+}
+.phone-tick {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--soft-hover);
+  color: var(--ink);
+}
+.phone-tick.now {
+  background: var(--paper);
+}
+.phone-steps li + li {
+  margin-top: 10px;
+}
+.phone-tick strong {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.phone-tick > span:where(:not(.checks)) {
+  display: -webkit-box;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.phone .show-more {
+  background: var(--soft-hover);
+  color: var(--ink);
+}
+
+.feed-rows:where(.phone *) {
+  padding: 10px var(--side) 14px;
+}
+.feed .feed-rows:where(.phone *) {
+  flex-shrink: 0;
+  justify-content: flex-end;
+  min-height: 100%;
+}
+.phone .feed-scroll {
+  scrollbar-width: none;
+}
+.phone .speaker {
+  gap: 10px;
+}
+.phone .said-note {
+  padding-left: calc(var(--avatar) + 10px);
+}
+.you:where(.phone *) {
+  --on: #f2f2ef;
+  --on-quiet: #bcbcb7;
+}
+:root[data-theme="dark"] .phone .you {
+  background: #3a3a39;
+}
+
+.phone-ticket > h2 {
+  margin: 2px 4px 6px;
+  overflow-wrap: anywhere;
+}
+.phone-ticket > :is(.used, .brief, .check-list) {
+  margin-right: 4px;
+  margin-left: 4px;
+}
+.phone-ticket > .phone-cards {
+  margin-top: 12px;
+}
+.phone-ticket > .phone-cards:empty {
+  display: none;
+}
+.phone-ticket > .feed-rows {
+  padding: 0 0 10px;
+}
+.phone .phone-wide {
+  width: 100%;
+  margin-top: 16px;
+}
+.phone .changes {
+  height: auto;
+}
+.phone .changes :is(ul, .note) {
+  padding: 0 4px;
+}
+.phone .file-head {
+  align-items: center;
+}
+.phone-merge {
+  flex: none;
+  padding: 12px var(--side) 16px;
+  border-top: 1px solid var(--soft-hover);
+}
+.phone-merge .button {
+  width: 100%;
+  min-height: 52px;
+}
+.phone .file .change {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* A long line goes on under its text, not under its sign. */
+.phone .file .change span {
+  min-width: 0;
+  padding-left: 2ch;
+  overflow-wrap: anywhere;
+  text-indent: -2ch;
+  white-space: pre-wrap;
+}
+
+@media (width < 1000px) {
+  /* It keeps its size, and so your place in the list. */
+  .phone:has(> .phone-over) > :is(.phone-home, .phone-tabs) {
+    visibility: hidden;
+  }
+}
+
+@media (600px <= width < 1000px) {
+  .phone-tabs {
+    padding-inline: max(12px, (100% - 760px) / 2);
+  }
+  .phone-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    align-content: start;
+    padding-inline: var(--side);
+    overflow: hidden auto;
+    scroll-snap-type: none;
+  }
+  .phone-steps > section {
+    overflow: visible;
+  }
+}
+
+/* `widePage.ts` has the same width. */
+@media (width >= 1000px) {
+  .phone-paired {
+    grid-template: minmax(0, 1fr) / 84px 400px minmax(0, 1fr);
+  }
+  .phone-tabs {
+    display: flex;
+    grid-area: 1 / 1;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 8px;
+    border-top: 0;
+    border-right: 1px solid var(--soft-hover);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .phone-tabs button {
+    flex: none;
+    padding: 10px 0;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .phone-tabs [aria-current="page"] {
+    background: var(--ink);
+    color: var(--on);
+  }
+  .phone-tabs [aria-current="page"] i {
+    background: var(--on);
+    color: var(--ink);
+  }
+  .phone-home {
+    grid-area: 1 / 2 / auto / -1;
+  }
+  .phone-home:has(~ :is(.phone-over, .phone-pick)) {
+    grid-column: 2;
+    border-right: 1px solid var(--soft-hover);
+  }
+  .phone-home > :not(.phone-tab),
+  .phone-tab-board {
+    --side: 16px;
+  }
+  .phone-over {
+    grid-area: 1 / 3;
+    padding-inline: 12px;
+  }
+  /* The list next to it says so already. */
+  .phone-over > .phone-notices {
+    display: none;
+  }
+  .phone-pick {
+    display: grid;
+    grid-area: 1 / 3;
+    place-items: center;
+  }
+  .phone-row[aria-current="true"] {
+    background: var(--soft-hover);
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .phone-steps {
+    scroll-snap-type: none;
+  }
+  .phone-steps > section {
+    flex: 1 0 190px;
+  }
+}

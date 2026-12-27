@@ -85,6 +85,7 @@ describe('listNews', () => {
         ticket: 1,
         title: 'Ticket 1 needs you',
         body: 'Title 1\nBackend asks: Red or blue?',
+        askId: 'a',
       },
     ]);
     expect(listNews(one, all).map(({ body }) => body)).toEqual([

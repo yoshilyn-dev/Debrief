@@ -187,6 +187,8 @@ export type StepPageSchema = {
 
 export type BoardSchema = {
   project: string;
+  /** For the phone, which may not read the setup. */
+  flow: Pick<FlowSchema, 'steps' | 'routes' | 'mascots' | 'pauseAt'>;
   /** Every step in order, then `done`, which only has its count. */
   steps: {
     id: string;

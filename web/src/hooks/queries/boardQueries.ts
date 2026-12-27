@@ -3,6 +3,7 @@ import {
   type QueryClient,
   type QueryFunctionContext,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -10,9 +11,11 @@ import {
 import { askOffice } from '~/services/officeService';
 import { addTickets } from '~/utils/addTickets';
 import type { BoardTicket } from '~/utils/findTicketOf';
+import { isToday } from '~/utils/isToday';
 import type { BoardSchema } from '~shared/board';
 import type { RequestPayload } from '~shared/contract';
 import { PAGE_SIZE } from '~shared/pageSize';
+import { DONE } from '~shared/steps';
 
 export const useBoardsQuery = () =>
   useQuery({
@@ -40,6 +43,46 @@ export const useBoardQuery = (project: string | undefined) =>
     queryFn: () => readBoard(project ?? ''),
     enabled: project !== undefined,
     select: addTickets,
+  });
+
+/** Several boards at once. One that can't be read does not hide the others. */
+export const useBoardQueries = (projects: string[]) =>
+  useQueries({
+    queries: projects.map((project) => ({
+      queryKey: ['board', project],
+      queryFn: () => readBoard(project),
+      select: addTickets,
+    })),
+  });
+
+const DONE_AT_ONCE = 50;
+
+const readDoneToday = async (project: string) => {
+  const done: BoardTicket[] = [];
+  for (;;) {
+    const { tickets, more } = await askOffice('listTickets', {
+      project,
+      step: DONE,
+      offset: done.length,
+      limit: DONE_AT_ONCE,
+    });
+    done.push(...tickets);
+    const last = tickets.at(-1);
+    if (!more || !last || !isToday(last.changedAt, Date.now())) return done;
+  }
+};
+
+/** Newest first. Read again only when a board counts another one. */
+export const useDoneTodayQueries = (
+  boards: { project: string; done: number }[]
+) =>
+  useQueries({
+    queries: boards.map(({ project, done }) => ({
+      queryKey: ['doneToday', project, done],
+      queryFn: () => readDoneToday(project),
+      enabled: done > 0,
+      placeholderData: keepPreviousData,
+    })),
   });
 
 /** A board that is sent on the way can be newer than the answer. */
@@ -119,7 +162,7 @@ export const useTicketQuery = (
 ) => {
   const client = useQueryClient();
   const { data: board } = useBoardQuery(project);
-  const { data, error, refetch } = useQuery<BoardTicket | null>({
+  const { data, error, isFetching, refetch } = useQuery<BoardTicket | null>({
     queryKey: ['ticket', project, ticket],
     queryFn: (context) => {
       const wanted = { project: project ?? '', ticket: ticket ?? 0 };
@@ -132,7 +175,7 @@ export const useTicketQuery = (
       listLoaded(client, project).find(({ id }) => id === ticket),
   });
   const onBoard = board?.tickets.find(({ id }) => id === ticket);
-  return { data: onBoard ?? data, error, refetch };
+  return { data: onBoard ?? data, error, isFetching, refetch };
 };
 
 export const useTicketChangesQuery = (project: string, ticket: number) =>
