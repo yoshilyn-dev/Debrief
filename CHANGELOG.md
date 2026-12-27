@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.0 (beta)
+
+### New
+
+- **A new name:** Office of The Agents is now Debrief. Your boards and settings
+  stay where they are.
+- **Phone and tablet:** answer your agents, send tickets, read changes and merge
+  from a paired device. It goes through Tailscale and is off until you turn it
+  on.
+- **Notifications on your phone:** hear when a ticket needs you or is done.
+- **Terminal:** every project has its own, and it remembers the folder you are
+  in.
+- **Open in VS Code:** a button in the terminal opens the folder you are in.
+- **Ctrl+Tab:** go through the tabs of the Run page.
+
+### Fixed
+
+- Servers that you started now stop when you quit the app.
+
+### Still missing
+
+The same as in 0.2.0, see below.
+
 ## 0.4.0 (beta)
 
 ### New

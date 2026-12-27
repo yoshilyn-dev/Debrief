@@ -1,6 +1,8 @@
-# Office of The Agents
+# Debrief
 
-A desktop window for running Claude agents on your own projects.
+A desktop window for running Claude agents on your own projects. You write what
+you want, your agents plan, build and check it, and nothing is merged before you
+say yes. It uses your own Claude plan, without an API key.
 
 This is a beta. [CHANGELOG.md](CHANGELOG.md) says what works and what is still
 missing.
@@ -29,6 +31,14 @@ your own work.
 
 ![Both limits and the tokens of the last 30 days](docs/usage.png)
 
+**Run.** Start a project's scripts, or type your own commands in its terminal.
+What you started there stops when you quit the app.
+
+**Phone and tablet.** Answer your agents, send tickets and merge from another
+room or from outside.
+
+![A ticket on a tablet, next to the live comms on a phone](docs/phone.png)
+
 ## Download
 
 There is no public download yet.
@@ -51,6 +61,28 @@ While you work on the app itself, use `npm run dev` instead.
 - **Next to an installed copy:** both use the same data, and only one of them
   can be open at a time.
 - **Your data:** boards and settings are in `%APPDATA%\office`.
+
+### Phone and tablet
+
+The phone version is a web page that your own computer serves. It goes through
+[Tailscale](https://tailscale.com/download), a private network between your
+devices, so it is not open to the internet.
+
+1. Install Tailscale on your computer and on your phone, and sign in to the same
+   account on both.
+2. In Debrief, open **Setup**, go to **Phone** and turn on **Remote access**. If
+   something is missing in Tailscale, it says what to do.
+3. Choose **Pair a device** and scan the code with your phone.
+4. On the phone, choose **Turn on notifications** to hear when a ticket needs
+   you.
+
+- **It is off after every start** of Debrief, so turn it on when you need it.
+- **Your computer has to stay on**, with Debrief open. Closing the window is
+  fine: it goes on next to the clock.
+- **A phone can do less:** it has no terminal, chats or setup, and only
+  sees projects that you trust.
+- **Good to know:** Tailscale puts your computer's name on a public list of
+  certificates.
 
 ### Voice input
 
