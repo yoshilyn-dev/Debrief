@@ -12,6 +12,7 @@ import { CLAUDE_FOLDER } from './claude/claudeFolder';
 import type { createClaude } from './claude/createClaude';
 import type { createNotices } from './createNotices';
 import type { createJobs } from './jobs/createJobs';
+import type { createTerminals } from './jobs/createTerminals';
 import type { createChanges } from './projects/createChanges';
 import type { createProjects } from './projects/createProjects';
 import { findRepos } from './projects/findRepos';
@@ -44,6 +45,7 @@ type Props = {
   setup: ReturnType<typeof createSetup>;
   boards: ReturnType<typeof createBoards>;
   jobs: ReturnType<typeof createJobs>;
+  terminals: ReturnType<typeof createTerminals>;
   notices: Awaited<ReturnType<typeof createNotices>>;
   transcribe: ReturnType<typeof createTranscriber>;
   findVersion: () => Promise<VersionSchema>;
@@ -63,7 +65,7 @@ const nothing = async (work: unknown) => {
 
 export const handleRequests = (props: Props) => {
   const { window, claude, history, projects, chats, transcribe } = props;
-  const { changes, asks, setup, boards, jobs, notices } = props;
+  const { changes, asks, setup, boards, jobs, terminals, notices } = props;
   const setUp = async (project: string, work: () => Promise<unknown>) => {
     await projects.check(project);
     await work();
@@ -166,6 +168,12 @@ export const handleRequests = (props: Props) => {
     stopJob: ({ id }) => nothing(jobs.stop(id)),
     removeJob: ({ id }) => nothing(jobs.remove(id)),
     readOutput: ({ id }) => jobs.read(id),
+
+    runInTerminal: (work) => nothing(terminals.run(work)),
+    readTerminal: ({ project }) => terminals.read(project),
+    stopTerminal: ({ project }) => nothing(terminals.stop(project)),
+    restartTerminal: ({ project }) => nothing(terminals.restart(project)),
+    openInVscode: ({ project }) => nothing(terminals.openInVscode(project)),
 
     usage: () => readUsage(),
 

@@ -88,7 +88,7 @@
   font-size: 13px;
 }
 .job-tabs .running {
-  fill: currentColor;
+  fill: #22a052;
   stroke: none;
   animation: breathe 1.2s ease-in-out infinite alternate;
 }
@@ -147,6 +147,17 @@
   background: #303030;
   color: var(--on-quiet);
 }
+.job-panel .vscode {
+  padding-inline: 12px;
+}
+.job-panel .vscode svg {
+  display: block;
+  width: 16px;
+  height: 1lh;
+}
+.job-panel .vscode:disabled svg {
+  opacity: 0.4;
+}
 .job-output {
   position: relative;
   flex: 1;
@@ -182,23 +193,17 @@
 
 .job-side {
   display: grid;
-  flex: 1;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  flex: 0 0 40%;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 0 34px;
+  gap: 18px;
   min-height: 0;
   padding: 8px 26px 20px;
   overflow-y: auto;
   scrollbar-color: var(--edge) transparent;
   scrollbar-width: thin;
 }
-/* Its command's output stands beside it. */
-.job-side:has(+ .job-panel) {
-  flex: 0 0 40%;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: 18px;
-}
-.job-side > div > :first-child {
+.job-side > .field {
   margin-top: 0;
 }
 .job-side h3 {
@@ -210,30 +215,28 @@
 .job-side small {
   color: var(--quiet);
 }
-.job-side label {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 14.5px;
+.prompt {
+  padding: 0 16px 12px;
 }
-.job-side .own-command {
+.prompt small {
+  color: var(--quiet);
+}
+.own-command {
   display: flex;
   align-items: baseline;
   gap: 1ch;
-  min-height: 92px;
-  margin-bottom: 8px;
-  padding: 12px 14px;
+  margin-bottom: 6px;
+  padding: 10px 14px;
   border: 1px solid #333;
   border-radius: 12px;
   background: #0b0b0b;
   font: 400 13.5px / 1.45 var(--mono);
   cursor: text;
 }
-.job-side .own-command:focus-within {
+.own-command:focus-within {
   border-color: var(--quiet);
 }
-.job-side .own-command span {
+.prompt .own-command span {
   max-width: 50%;
   overflow: hidden;
   color: var(--added);
@@ -244,7 +247,7 @@
   color: var(--quiet);
   font-weight: 400;
 }
-.job-side .own-command input {
+.own-command input {
   flex: 1;
   min-width: 0;
   padding: 0;
@@ -253,7 +256,7 @@
   color: var(--ink);
   caret-shape: block;
 }
-.job-side .own-command input:focus-visible {
+.own-command input:focus-visible {
   outline: 0;
 }
 .scripts li {
@@ -295,18 +298,14 @@
 }
 @container (max-width: 640px) {
   .job-side {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
+    flex-basis: 30%;
     padding: 6px 18px 18px;
+  }
+  .prompt small {
+    display: none;
   }
   .job-body {
     flex-direction: column;
-  }
-  .job-side:has(+ .job-panel) {
-    flex-basis: 45%;
-  }
-  .job-side:has(+ .job-panel) .own-command {
-    min-height: 0;
   }
   .job-side + .job-panel {
     min-height: 0;

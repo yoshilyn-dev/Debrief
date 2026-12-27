@@ -28,6 +28,8 @@ import { createTray } from './createTray';
 import { createUpdate } from './createUpdate';
 import { handleRequests } from './handleRequests';
 import { createJobs } from './jobs/createJobs';
+import { createTerminals } from './jobs/createTerminals';
+import { startVscode } from './jobs/startVscode';
 import { createChanges } from './projects/createChanges';
 import { createProjects } from './projects/createProjects';
 import { createTranscriber } from './voice/createTranscriber';
@@ -197,8 +199,14 @@ const start = async () => {
     },
   });
   const jobs = createJobs({ checkFolder: projects.check, processes });
+  const terminals = createTerminals({
+    checkFolder: projects.check,
+    processes,
+    startVscode,
+  });
   const findMood = () => {
-    const moods = [chats.findMood(), boards.findMood(), jobs.findMood()];
+    const all = [chats, boards, jobs, terminals];
+    const moods = all.map((each) => each.findMood());
     const pressing = ['asking', 'working', 'background'] as const;
     return pressing.find((mood) => moods.includes(mood)) ?? 'quiet';
   };
@@ -214,6 +222,7 @@ const start = async () => {
     setup,
     boards,
     jobs,
+    terminals,
     notices,
     findVersion: async () => ({
       version: app.getVersion(),
@@ -267,7 +276,7 @@ const start = async () => {
     const saved = boards.closeAll();
     notices.closeAll();
     chats.closeAll();
-    await Promise.all([saved, processes.closeAll()]);
+    await Promise.all([saved, terminals.closeAll(), processes.closeAll()]);
     app.exit();
   });
 };

@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { recallCommand } from './recallCommand';
 
-const commands = [
-  { id: 'a', command: 'npm install' },
-  { id: 'b', command: 'npm test' },
-];
+const commands = ['npm install', 'npm test'];
 const typing = { text: 'git st', back: 0, typed: '' };
 
 describe('recallCommand', () => {

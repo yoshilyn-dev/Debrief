@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-/** Each one is Ctrl with the letter it stands under. */
+/** Each one is Ctrl with the key it stands under, as in `k` or `shift+tab`. */
 export const useShortcuts = (actions: Record<string, () => void>) => {
   const latest = useRef(actions);
   latest.current = actions;
@@ -8,8 +8,9 @@ export const useShortcuts = (actions: Record<string, () => void>) => {
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const { ctrlKey, altKey, shiftKey, key, repeat } = event;
-      if (!ctrlKey || altKey || shiftKey) return;
-      const action = latest.current[key.toLowerCase()];
+      if (!ctrlKey || altKey) return;
+      const name = `${shiftKey ? 'shift+' : ''}${key.toLowerCase()}`;
+      const action = latest.current[name];
       if (!action) return;
       event.preventDefault();
       if (!repeat) action();

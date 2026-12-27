@@ -1,21 +1,27 @@
-import { type FormEvent, type KeyboardEvent, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type RefObject,
+  useState,
+} from 'react';
 
-import type { OwnCommand } from '~/utils/addOwnCommand';
 import { recallCommand } from '~/utils/recallCommand';
 
 type Props = {
+  field: RefObject<HTMLInputElement>;
   folder: string;
   text: string;
-  commands: OwnCommand[];
+  commands: string[];
   onText: (text: string) => void;
   onRun: () => void;
-  /** Only there while something can be stopped. */
+  /** Only there while a command is running. */
   onStop?: () => void;
 };
 
 const NOT_BACK = { back: 0, typed: '' };
 
 export const Prompt = ({
+  field,
   folder,
   text,
   commands,
@@ -58,13 +64,13 @@ export const Prompt = ({
   };
 
   return (
-    <form className='field' onSubmit={handleSubmit}>
-      <label htmlFor='own-command'>Your own command</label>
+    <form className='prompt' onSubmit={handleSubmit}>
       <label className='own-command'>
-        <span>{folder}</span>
+        <span title={folder}>{folder}</span>
         <b>$</b>
         <input
-          id='own-command'
+          ref={field}
+          aria-label='Your own command'
           value={text}
           placeholder='npm install'
           autoComplete='off'

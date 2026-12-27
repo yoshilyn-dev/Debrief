@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 
 import { JobSide } from '../JobSide/JobSide';
 
+import { JobOutput } from './components/JobOutput/JobOutput';
 import { JobTabs } from './components/JobTabs/JobTabs';
-import { Output } from './components/Output/Output';
+import { Terminal } from './components/Terminal/Terminal';
 
 import { Problem } from '~/components/Problem/Problem';
 import {
@@ -13,27 +14,33 @@ import {
   useStopJob,
 } from '~/hooks/queries/jobQueries';
 import { useFocusBack } from '~/hooks/useFocusBack';
+import { useShortcuts } from '~/hooks/useShortcuts';
 import { useSteadyClicks } from '~/hooks/useSteadyClicks';
-import type { OwnCommand } from '~/utils/addOwnCommand';
 import { describeJob } from '~/utils/describeJob';
 import { nameFolder } from '~/utils/nameFolder';
+import { stepAround } from '~/utils/stepAround';
 
-/** Nothing chosen shows the last command. */
-export type ShownJob = { kind: 'job'; id: string } | { kind: 'new' } | null;
+/** Nothing chosen shows the last script, or the terminal without one. */
+export type ShownJob =
+  { kind: 'job'; id: string } | { kind: 'terminal' } | null;
 
 type Props = {
   project: string;
   isOpen: boolean;
+  /** Something lies over the page, so the keys are not for the tabs. */
+  isCovered: boolean;
   shown: ShownJob;
-  commands: OwnCommand[];
+  /** Sent to this project's terminal before. */
+  commands: string[];
   onOpen: (isOpen: boolean) => void;
   onShow: (shown: ShownJob) => void;
-  onOwn: (command: OwnCommand) => void;
+  onOwn: (command: string) => void;
 };
 
 export const Jobs = ({
   project,
   isOpen,
+  isCovered,
   shown,
   commands,
   onOpen,
@@ -44,31 +51,24 @@ export const Jobs = ({
   const start = useStartJob();
   const stop = useStopJob();
   const remove = useRemoveJob();
-  const [text, setText] = useState('');
+  const [texts, setTexts] = useState<Record<string, string>>({});
   const drawer = useRef<HTMLElement>(null);
   const isPending = start.isPending || stop.isPending || remove.isPending;
   useFocusBack(isPending);
   const chosen = shown?.kind === 'job' ? shown.id : null;
   const job =
-    shown?.kind === 'new'
+    shown?.kind === 'terminal'
       ? undefined
       : (jobs.find(({ id }) => id === chosen) ?? jobs.at(-1));
-  const isOwn = commands.some(({ id }) => id === (chosen ?? job?.id));
   const isRunning = job?.state === 'running';
   const keepSteady = useSteadyClicks(String(isRunning));
   const error = start.error ?? stop.error ?? remove.error;
 
   const showJob = (id: string) => onShow({ kind: 'job', id });
-  const showOwn = (command: OwnCommand) => {
-    onOwn(command);
-    showJob(command.id);
-  };
   const runAgain = ({ project, folder, command }: NonNullable<typeof job>) =>
     start.mutate(
       { project, folder, command },
-      {
-        onSuccess: ({ id }) => (isOwn ? showOwn({ id, command }) : showJob(id)),
-      }
+      { onSuccess: ({ id }) => showJob(id) }
     );
   const takeOff = (id: string) =>
     remove.mutate(id, {
@@ -77,6 +77,19 @@ export const Jobs = ({
         drawer.current?.focus();
       },
     });
+
+  const switchTab = (by: -1 | 1) => {
+    if (isCovered || !jobs.length) return;
+    const ids = [null, ...jobs.map(({ id }) => id)];
+    const next = stepAround(ids, job?.id ?? null, by);
+    // What had the focus in there goes away, or belongs to another command.
+    if (document.activeElement?.closest('.job-body')) drawer.current?.focus();
+    if (next) showJob(next);
+    else onShow({ kind: 'terminal' });
+  };
+  useShortcuts(
+    isOpen ? { tab: () => switchTab(1), 'shift+tab': () => switchTab(-1) } : {}
+  );
 
   return (
     <section
@@ -109,10 +122,10 @@ export const Jobs = ({
           className='job-new'
           aria-current={isOpen && !job && 'true'}
           onClick={() =>
-            isOpen && !job ? onOpen(false) : onShow({ kind: 'new' })
+            isOpen && !job ? onOpen(false) : onShow({ kind: 'terminal' })
           }
         >
-          New command
+          Terminal
         </button>
         <kbd>Ctrl J</kbd>
       </div>
@@ -125,20 +138,25 @@ export const Jobs = ({
       )}
       {isOpen && (
         <div className='job-body'>
-          {(!job || isOwn) && !query.isPending && (
-            <JobSide
-              key={project}
-              project={project}
-              text={text}
-              commands={commands}
-              shown={job?.id}
-              onText={setText}
-              onOwn={showOwn}
-              onSelect={(id) => {
-                showJob(id);
-                drawer.current?.focus();
-              }}
-            />
+          {!job && !query.isPending && (
+            <Fragment key={project}>
+              <JobSide
+                project={project}
+                onSelect={(id) => {
+                  showJob(id);
+                  drawer.current?.focus();
+                }}
+              />
+              <Terminal
+                project={project}
+                text={texts[project] ?? ''}
+                commands={commands}
+                onText={(text) =>
+                  setTexts((now) => ({ ...now, [project]: text }))
+                }
+                onSent={onOwn}
+              />
+            </Fragment>
           )}
           {job && (
             <div className='job-panel'>
@@ -172,7 +190,7 @@ export const Jobs = ({
                 )}
               </header>
               {error && <Problem text='That did not work.' error={error} />}
-              <Output key={job.id} id={job.id} isRunning={isRunning} />
+              <JobOutput key={job.id} id={job.id} isRunning={isRunning} />
             </div>
           )}
         </div>

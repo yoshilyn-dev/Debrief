@@ -165,6 +165,14 @@ export const requestSchemas = {
   removeJob: jobIdSchema,
   readOutput: jobIdSchema,
 
+  runInTerminal: projectSchema.extend({
+    command: z.string().trim().min(1).max(5000),
+  }),
+  readTerminal: projectSchema,
+  stopTerminal: projectSchema,
+  restartTerminal: projectSchema,
+  openInVscode: projectSchema,
+
   usage: z.undefined(),
 
   notices: z.undefined(),
@@ -256,6 +264,19 @@ export type JobSchema = RequestPayload<'startJob'> & {
   code: number | null;
   startedAt: number;
   endedAt: number | null;
+};
+
+/** The one shell of a project, where `cd` carries over to the next command. */
+export type TerminalSchema = {
+  /** The last lines, and `dropped` is how many came before them. */
+  lines: string[];
+  dropped: number;
+  /** A shell is alive. */
+  isOpen: boolean;
+  /** A command is running in it. */
+  isBusy: boolean;
+  /** Seen from the project. Empty is the project itself. */
+  folder: string;
 };
 
 type SpanSchema = {
@@ -396,6 +417,11 @@ export type RequestResult = {
   removeJob: null;
   /** The last lines, and how many came before them. */
   readOutput: { lines: string[]; dropped: number };
+  runInTerminal: null;
+  readTerminal: TerminalSchema;
+  stopTerminal: null;
+  restartTerminal: null;
+  openInVscode: null;
   usage: UsageSchema;
   notices: { on: boolean };
   setNotices: null;

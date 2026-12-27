@@ -1,8 +1,8 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 
 import { Problem } from '~/components/Problem/Problem';
-import { useOutputQuery } from '~/hooks/queries/jobQueries';
 import { splitLinks } from '~/utils/splitLinks';
+import type { RequestResult } from '~shared/contract';
 
 /** Being a line or two off still counts as the end. */
 const NEAR = 40;
@@ -22,10 +22,14 @@ const Line = memo(({ text }: { text: string }) => (
   </span>
 ));
 
-type Props = { id: string; isRunning: boolean };
+type Props = {
+  data: RequestResult['readOutput'] | undefined;
+  error: Error | null;
+  /** Said while there are no lines. */
+  empty: string;
+};
 
-export const Output = ({ id, isRunning }: Props) => {
-  const { data, ...query } = useOutputQuery(id, isRunning);
+export const Output = ({ data, error, empty }: Props) => {
   const box = useRef<HTMLDivElement>(null);
   const [atEnd, setAtEnd] = useState(true);
 
@@ -50,15 +54,11 @@ export const Output = ({ id, isRunning }: Props) => {
           currentTarget: { scrollHeight, scrollTop, clientHeight },
         }) => setAtEnd(scrollHeight - scrollTop - clientHeight < NEAR)}
       >
-        {query.isError && (
-          <Problem text='This could not be read.' error={query.error} />
-        )}
+        {error && <Problem text='This could not be read.' error={error} />}
         {data && data.dropped > 0 && (
           <p>Only the last 1,000 lines are shown.</p>
         )}
-        {data?.lines.length === 0 && (
-          <p>{isRunning ? 'It said nothing yet.' : 'It said nothing.'}</p>
-        )}
+        {data?.lines.length === 0 && <p>{empty}</p>}
         <pre>
           {data?.lines.map((line, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: counted from the first line ever, so the others stay in place

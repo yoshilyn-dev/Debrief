@@ -45,7 +45,7 @@ import { useDarkMode } from '~/hooks/useDarkMode';
 import { useOfficeEvents } from '~/hooks/useOfficeEvents';
 import { useShortcuts } from '~/hooks/useShortcuts';
 import { useStored } from '~/hooks/useStored';
-import { addOwnCommand, type OwnCommand } from '~/utils/addOwnCommand';
+import { addOwnCommand } from '~/utils/addOwnCommand';
 import type { Selected } from '~/utils/filterSaid';
 import { isSameFolder } from '~/utils/isSameFolder';
 import type { SetupSelected } from '~/utils/keepSelected';
@@ -94,7 +94,7 @@ export const Office = () => {
   const [routes, setRoutes] = useState<Record<string, string>>({});
   const [drawer, setDrawer] = useStored<boolean>('office-drawer');
   const [job, setJob] = useState<ShownJob>(null);
-  const [commands, setCommands] = useState<OwnCommand[]>([]);
+  const [commands, setCommands] = useState<Record<string, string[]>>({});
   const [marked, setMarked] = useState<string | null>(null);
   const [jumping, setJumping] = useState(false);
   const hadFocus = useRef<Element | null>(null);
@@ -295,12 +295,16 @@ export const Office = () => {
               <Jobs
                 project={project}
                 isOpen={drawer ?? false}
+                isCovered={jumping}
                 shown={job}
-                commands={commands}
+                commands={commands[project] ?? []}
                 onOpen={setDrawer}
                 onShow={showJob}
                 onOwn={(command) =>
-                  setCommands((now) => addOwnCommand(now, command))
+                  setCommands((now) => ({
+                    ...now,
+                    [project]: addOwnCommand(now[project] ?? [], command),
+                  }))
                 }
               />
             </>
