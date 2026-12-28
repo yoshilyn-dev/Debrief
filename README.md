@@ -23,9 +23,15 @@ your own work.
 
 ![The changes of a project next to the changes of a ticket](docs/changes.png)
 
-**Setup.** Choose your agents, and draw who goes on with a ticket.
+**Team.** Drag agents onto the steps of a workflow, and choose what happens next:
+when one is done, finds a problem or gets stuck.
 
-![A route from the first agent to the merge](docs/setup.png)
+![A workflow from the first agent to the review, and who helps when one is stuck](docs/setup.png)
+
+**Skills.** Give your agents skills. Write your own, or find them online and read
+them before you add them. You see when there is a new version.
+
+![Skills from Anthropic, with a warning about the scripts in one of them](docs/skills.png)
 
 **Usage.** See how much of your Claude plan is used, and by which project.
 
@@ -83,6 +89,16 @@ devices, so it is not open to the internet.
   sees projects that you trust.
 - **Good to know:** Tailscale puts your computer's name on a public list of
   certificates.
+
+### Skills from the internet
+
+Anyone can publish a skill, and an agent can run the scripts in it. So Debrief
+shows you every file and warns you about scripts, hooks and commands.
+
+- **Nothing happens by itself:** you add each skill and each update.
+- **Where it looks:** only on GitHub and [skills.sh](https://skills.sh), without
+  a sign-in. skills.sh gets your search words, and neither gets anything about
+  your projects.
 
 ### Voice input
 

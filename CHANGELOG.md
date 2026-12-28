@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.0 (beta)
+
+### New
+
+- **Team page:** build a workflow by dragging agents and skills, or do the same
+  with clicks and the keyboard. Every workflow has its own steps.
+- **What happens next:** a simple list of rows for each agent, instead of drawn
+  lines.
+- **Stuck and Changed nothing:** choose who takes over then: another agent, the
+  same one again, or you. Each has a limit.
+- **Skills page:** see all your skills and who uses them, and write, edit, add or
+  remove one.
+- **Skills from the internet:** find them at Anthropic, on skills.sh or with a
+  GitHub link. You see all files and warnings before you add one.
+- **Updates for skills:** see what changed, then update or keep yours. You can
+  go back to the old version.
+
+### Still missing
+
+The same as in 0.2.0, see below.
+
 ## 0.5.0 (beta)
 
 ### New
