@@ -31,6 +31,7 @@ import { UsageSide } from './components/UsageSide/UsageSide';
 
 import { Mascot } from '~/components/Mascot/Mascot';
 import { Problem } from '~/components/Problem/Problem';
+import type { OpenSkill, SetupTab } from '~/constants/setupTabs';
 import { TABS, type Tab } from '~/constants/tabs';
 import {
   useAccountQuery,
@@ -91,6 +92,8 @@ export const Office = () => {
   const [chat, setChat] = useState<OpenChat | null>(null);
   const [listed, setListed] = useState(true);
   const [picked, setPicked] = useState<SetupSelected>(null);
+  const [setupTab, setSetupTab] = useState<SetupTab>('team');
+  const [skill, setSkill] = useState<OpenSkill>(null);
   const [routes, setRoutes] = useState<Record<string, string>>({});
   const [drawer, setDrawer] = useStored<boolean>('office-drawer');
   const [job, setJob] = useState<ShownJob>(null);
@@ -110,6 +113,7 @@ export const Office = () => {
         setTalk('comms');
         setView(COMMS);
         setPicked(null);
+        setSkill(null);
       }),
     [setLastProject]
   );
@@ -190,6 +194,7 @@ export const Office = () => {
     setSelected(null);
     setView(COMMS);
     setPicked(null);
+    setSkill(null);
   };
   const select = (next: Selected) => {
     setSelected(next);
@@ -197,6 +202,7 @@ export const Office = () => {
   };
   const openSetup = (next: SetupSelected) => {
     setPicked(next);
+    setSetupTab('team');
     setTab('setup');
   };
   const openJump = (row: JumpRow<Tab>) => {
@@ -316,10 +322,14 @@ export const Office = () => {
             <Setup
               key={project}
               project={project}
+              tab={setupTab}
               open={routes[project]}
               selected={picked}
+              skill={skill}
+              onTab={setSetupTab}
               onOpen={(route) => setRoutes({ ...routes, [project]: route })}
               onSelect={setPicked}
+              onSkill={setSkill}
             />
           )}
           {tab === 'usage' && <Usage marked={marked} />}
@@ -441,10 +451,13 @@ export const Office = () => {
           <SetupSide
             key={project}
             project={project}
+            tab={setupTab}
             open={routes[project]}
             selected={picked}
+            skill={skill}
             dark={dark}
             onSelect={setPicked}
+            onSkill={setSkill}
             onDark={setDark}
           />
         )}

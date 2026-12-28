@@ -28,12 +28,14 @@ export const readFrontmatter = (file: string): Record<string, string> => {
       continue;
     }
     const [, space = '', dash, more = ''] =
-      line.match(/^(\s*)(- )?\s*(.*?)\s*$/) ?? [];
-    const value = isText ? more : unquote(splitComment(more)[0]);
+      line.match(/^(\s*)(- )?\s*(.*)$/) ?? [];
+    const value = isText ? more.trimEnd() : unquote(splitComment(more)[0]);
     if (!last || !value) continue;
     if (dash && edge < 0) edge = space.length;
     const gap = dash && space.length <= edge ? ', ' : ' ';
-    fields[last] = [fields[last], value].filter(Boolean).join(gap);
+    const before = fields[last];
+    // Not with `join`, which copies all of it again for each line.
+    fields[last] = before ? before + gap + value : value;
   }
   return fields;
 };

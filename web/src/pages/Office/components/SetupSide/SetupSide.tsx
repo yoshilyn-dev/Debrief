@@ -3,9 +3,11 @@ import { useRef } from 'react';
 import { AgentPanel } from './components/AgentPanel/AgentPanel';
 import { General } from './components/General/General';
 import { RoutePart } from './components/RoutePart/RoutePart';
+import { SkillSide } from './components/SkillSide/SkillSide';
 import { StepPanel } from './components/StepPanel/StepPanel';
 import { useAgentDrafts } from './hooks/useAgentDrafts';
 
+import type { OpenSkill, SetupTab } from '~/constants/setupTabs';
 import {
   useDeleteAgent,
   useSaveAgent,
@@ -19,20 +21,26 @@ import type { AgentSchema, RouteSchema } from '~shared/board';
 
 type Props = {
   project: string;
+  tab: SetupTab;
   /** The first route, unless you opened another one. */
   open: string | undefined;
   selected: SetupSelected;
+  skill: OpenSkill;
   dark: boolean;
   onSelect: (selected: SetupSelected) => void;
+  onSkill: (skill: OpenSkill) => void;
   onDark: (dark: boolean) => void;
 };
 
 export const SetupSide = ({
   project,
+  tab,
   open,
   selected: chosen,
+  skill,
   dark,
   onSelect,
+  onSkill,
   onDark,
 }: Props) => {
   const { data: setup } = useSetupQuery(project);
@@ -41,6 +49,9 @@ export const SetupSide = ({
   const remove = useDeleteAgent();
   const drafts = useAgentDrafts(project);
   const last = useRef<AgentSchema>();
+  if (tab === 'skills') {
+    return <SkillSide project={project} open={skill} onOpen={onSkill} />;
+  }
   if (!setup) return null;
 
   const { agents, flow } = setup;

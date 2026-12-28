@@ -1,10 +1,13 @@
 import { type KeyboardEvent, useEffect, useState } from 'react';
 
 import { RouteBar } from './components/RouteBar/RouteBar';
+import { SetupTabs } from './components/SetupTabs/SetupTabs';
+import { Skills } from './components/Skills/Skills';
 import { Team } from './components/Team/Team';
 
 import { Problem } from '~/components/Problem/Problem';
 import { NEW_AGENT } from '~/constants/agents';
+import type { OpenSkill, SetupTab } from '~/constants/setupTabs';
 import {
   useFlowError,
   useGiveSkill,
@@ -30,19 +33,27 @@ const READABLE_FOR = 7000;
 
 type Props = {
   project: string;
+  tab: SetupTab;
   /** The first route, unless you opened another one. */
   open: string | undefined;
   selected: SetupSelected;
+  skill: OpenSkill;
+  onTab: (tab: SetupTab) => void;
   onOpen: (route: string) => void;
   onSelect: (selected: SetupSelected) => void;
+  onSkill: (skill: OpenSkill) => void;
 };
 
 export const Setup = ({
   project,
+  tab,
   open,
   selected: chosen,
+  skill,
+  onTab,
   onOpen,
   onSelect,
+  onSkill,
 }: Props) => {
   const { data: setup, ...query } = useSetupQuery(project);
   const saveFlow = useSaveFlow(project);
@@ -57,9 +68,32 @@ export const Setup = ({
     return () => clearTimeout(timer);
   }, [said]);
 
+  const tabs = <SetupTabs tab={tab} onTab={onTab} />;
+  if (tab === 'skills') {
+    return (
+      <section
+        className='board-page setup'
+        aria-label='Setup'
+        onKeyDown={({ key }) => {
+          const isRead =
+            skill && ['skill', 'online', 'update'].includes(skill.kind);
+          if (key === 'Escape' && isRead) onSkill(null);
+        }}
+      >
+        {tabs}
+        <Skills
+          project={project}
+          flow={setup?.flow}
+          open={skill}
+          onOpen={onSkill}
+        />
+      </section>
+    );
+  }
   if (!setup) {
     return (
       <section className='board-page setup' aria-label='Setup'>
+        {tabs}
         {query.isError && (
           <Problem
             text='The setup could not be opened.'
@@ -128,6 +162,7 @@ export const Setup = ({
       aria-label='Setup'
       onKeyDown={handleKeyDown}
     >
+      {tabs}
       {flowError && (
         <Problem text='That change was not saved.' error={flowError} />
       )}

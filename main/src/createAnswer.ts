@@ -16,6 +16,9 @@ import type { createChanges } from './projects/createChanges';
 import type { createProjects } from './projects/createProjects';
 import { findRepos } from './projects/findRepos';
 import type { createRemote } from './remote/createRemote';
+import type { createOnline } from './skills/createOnline';
+import type { createSkills } from './skills/createSkills';
+import type { createSources } from './skills/createSources';
 import { createUsage } from './usage/createUsage';
 import type { createTranscriber } from './voice/createTranscriber';
 
@@ -42,6 +45,9 @@ type Props = {
   chats: ReturnType<typeof createChats>;
   asks: ReturnType<typeof createAsks>;
   setup: ReturnType<typeof createSetup>;
+  skills: ReturnType<typeof createSkills>;
+  online: ReturnType<typeof createOnline>;
+  sources: ReturnType<typeof createSources>;
   boards: ReturnType<typeof createBoards>;
   jobs: ReturnType<typeof createJobs>;
   terminals: ReturnType<typeof createTerminals>;
@@ -51,6 +57,7 @@ type Props = {
   restart: () => Promise<void>;
   /** Null when you closed it without choosing. */
   chooseFolder: () => Promise<string | null>;
+  chooseSkillFolder: () => Promise<string | null>;
   remote: ReturnType<typeof createRemote>;
 };
 
@@ -67,7 +74,8 @@ const nothing = async (work: unknown) => {
 /** Answers the window and paired phones. A phone may ask for less. */
 export const createAnswer = (props: Props) => {
   const { claude, history, projects, chats, transcribe, remote } = props;
-  const { changes, asks, setup, boards, jobs, terminals, notices } = props;
+  const { changes, asks, setup, skills, boards, jobs } = props;
+  const { terminals, notices, online, sources } = props;
   const setUp = async (project: string, work: () => Promise<unknown>) => {
     await projects.check(project);
     await work();
@@ -143,6 +151,50 @@ export const createAnswer = (props: Props) => {
     deleteAgent: ({ project, name }) =>
       setUp(project, () => setup.removeAgent(project, name)),
     startTeam: ({ project }) => setUp(project, () => setup.startTeam(project)),
+
+    listSkills: async ({ project }) => {
+      await projects.check(project);
+      return skills.list(project);
+    },
+    readSkill: async (skill) => {
+      await projects.check(skill.project);
+      return skills.read(skill);
+    },
+    createSkill: (skill) => setUp(skill.project, () => skills.create(skill)),
+    saveSkill: (skill) => setUp(skill.project, () => skills.save(skill)),
+    pickSkillFolder: async ({ project }) => {
+      await projects.check(project);
+      const folder = await props.chooseSkillFolder();
+      return folder ? skills.pick(project, folder) : null;
+    },
+    addSkill: ({ project }) => setUp(project, () => skills.add(project)),
+    removeSkill: (skill) => setUp(skill.project, () => skills.remove(skill)),
+
+    listOnline: () => online.list(),
+    searchOnline: ({ query }) => online.search(query),
+    readOnline: ({ url }) => online.read(url),
+    addOnline: ({ project, url, commit }) =>
+      setUp(project, () => online.add(project, url, commit)),
+    checkUpdates: async ({ project, asked }) => {
+      await projects.check(project);
+      return sources.check(project, asked);
+    },
+    readUpdate: async ({ project, name }) => {
+      await projects.check(project);
+      return sources.read(project, name);
+    },
+    applyUpdate: ({ project, name, replace }) =>
+      setUp(project, () => sources.apply(project, name, replace)),
+    keepMine: async ({ project, name }) => {
+      await projects.check(project);
+      return nothing(sources.keep(project, name));
+    },
+    restoreOld: ({ project, name }) =>
+      setUp(project, () => sources.restore(project, name)),
+    linkSource: async ({ project, name, url }) => {
+      await projects.check(project);
+      return nothing(sources.link(project, name, url));
+    },
 
     listBoards: boards.list,
     readBoard: ({ project }) => boards.read(project),

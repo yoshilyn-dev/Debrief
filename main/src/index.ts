@@ -41,6 +41,12 @@ import { createPush } from './remote/createPush';
 import { createRemote } from './remote/createRemote';
 import { createTailscale } from './remote/createTailscale';
 import { createRemoteAnswer } from './remote/remoteRequests';
+import { createAskWeb } from './skills/askWeb';
+import { createGithub } from './skills/createGithub';
+import { createOnline } from './skills/createOnline';
+import { createRecords } from './skills/createRecords';
+import { createSkills } from './skills/createSkills';
+import { createSources } from './skills/createSources';
 import { createTranscriber } from './voice/createTranscriber';
 
 const PAGE = 'app://office/index.html';
@@ -189,6 +195,18 @@ const start = async () => {
   const agents = createAgents(CLAUDE_FOLDER);
   const copies = createCopies();
   const setup = createSetup({ agents, copies, userFolder: CLAUDE_FOLDER });
+  const records = createRecords(app.getPath('userData'));
+  const skills = createSkills({
+    agents,
+    setup,
+    records,
+    userFolder: CLAUDE_FOLDER,
+    trash: shell.trashItem,
+  });
+  const askWeb = createAskWeb(fetch);
+  const github = createGithub(askWeb);
+  const online = createOnline({ askWeb, github, skills, records });
+  const sources = createSources({ github, online, skills, records });
   const chats = createChats({
     claude,
     history,
@@ -253,6 +271,9 @@ const start = async () => {
     chats,
     asks,
     setup,
+    skills,
+    online,
+    sources,
     boards,
     jobs,
     terminals,
@@ -277,6 +298,14 @@ const start = async () => {
         title: 'Add a folder',
         buttonLabel: 'Add this folder',
         properties: ['openDirectory', 'createDirectory'],
+      });
+      return filePaths[0] ?? null;
+    },
+    chooseSkillFolder: async () => {
+      const { filePaths } = await dialog.showOpenDialog(window, {
+        title: 'Add a skill',
+        buttonLabel: 'Choose this folder',
+        properties: ['openDirectory'],
       });
       return filePaths[0] ?? null;
     },

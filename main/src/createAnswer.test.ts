@@ -32,6 +32,27 @@ describe('createAnswer', () => {
     });
   });
 
+  it.each([
+    ...(['listSkills', 'readSkill', 'createSkill'] as const),
+    ...(['pickSkillFolder', 'addSkill', 'removeSkill'] as const),
+    ...(['addOnline', 'checkUpdates', 'readUpdate', 'applyUpdate'] as const),
+    ...(['keepMine', 'restoreOld', 'linkSource'] as const),
+  ])('refuses %s in a project you do not trust', async (name) => {
+    const refuse = async () => {
+      throw new Error('Say you trust it.');
+    };
+    // Without `skills` and the dialog, anything after the check fails.
+    const strict = createAnswer({
+      ...{ claude: {}, history: {}, chats: {}, boards: {}, jobs: {}, remote },
+      projects: { check: refuse },
+    } as never);
+    const skill = { project: 'C:\\shop', scope: 'project', name: 'pixels' };
+    const link = { url: 'https://github.com/a/b', commit: 'a'.repeat(40) };
+    const all = { ...skill, ...link, about: 'Hi', text: 'Hi' };
+    const reply = await strict(name, all);
+    expect(reply).toEqual({ error: { message: 'Say you trust it.' } });
+  });
+
   it('does nothing with a payload that does not fit', async () => {
     remote.turn.mockClear();
     const reply = await answer('turnRemote', { on: 'yes' });

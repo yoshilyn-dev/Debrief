@@ -23,6 +23,12 @@ describe('readFrontmatter', () => {
       model: 'opus',
     });
   });
+  it('is quick with a very long list of short lines', () => {
+    const file = `---\ndescription: a\n${' b\n'.repeat(70_000)}---`;
+    const start = performance.now();
+    expect(readFrontmatter(file).description).toHaveLength(140_001);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
   it('leaves out comments', () => {
     const file = `---
 name: backend # ours

@@ -66,6 +66,85 @@ const choiceSchema = projectSchema.extend({
 
 const jobIdSchema = z.object({ id: z.uuid() });
 
+export const MAX_SKILL_ABOUT = 1024;
+export const MAX_SKILL_TEXT = 200_000;
+
+const skillPayloadSchema = projectSchema.extend({
+  scope: z.enum(['project', 'user']),
+  name: z.string(),
+});
+
+const ownSkillSchema = projectSchema.extend({ name: z.string() });
+const linkSchema = z.string().trim().min(1).max(1000);
+
+const onlineSkillSchema = z.object({
+  owner: z.string(),
+  repo: z.string(),
+  /** Seen from the repo. Empty is the repo itself, or not known yet. */
+  path: z.string(),
+  name: z.string(),
+  about: z.string(),
+  /** For `readOnline` and `addOnline`. */
+  url: z.string(),
+});
+export type OnlineSkillSchema = z.infer<typeof onlineSkillSchema>;
+
+const onlineReadSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('skill'),
+    skill: onlineSkillSchema,
+    commit: z.string(),
+    /** The text is null when a file is big or not plain text. */
+    files: z.array(
+      z.object({
+        path: z.string(),
+        size: z.number(),
+        text: z.string().nullable(),
+      })
+    ),
+    warnings: z.array(z.string()),
+  }),
+  z.object({ kind: z.literal('list'), skills: z.array(onlineSkillSchema) }),
+]);
+export type OnlineReadSchema = z.infer<typeof onlineReadSchema>;
+
+const skillSourceSchema = z.object({
+  name: z.string(),
+  owner: z.string(),
+  repo: z.string(),
+  path: z.string(),
+  /** `kept` is an update you said no to. */
+  state: z.enum(['current', 'update', 'kept']),
+  changedByYou: z.boolean(),
+  hasOld: z.boolean(),
+});
+export type SkillSourceSchema = z.infer<typeof skillSourceSchema>;
+
+const sourceCheckSchema = z.object({
+  sources: z.array(skillSourceSchema),
+  /** Why the last check could not see everything. Empty when all is well. */
+  problem: z.string(),
+});
+export type SourceCheckSchema = z.infer<typeof sourceCheckSchema>;
+
+const skillUpdateSchema = z.object({
+  name: z.string(),
+  commit: z.string(),
+  changes: z.array(
+    z.object({
+      path: z.string(),
+      kind: z.enum(['added', 'changed', 'removed']),
+      before: z.string().nullable(),
+      after: z.string().nullable(),
+    })
+  ),
+  /** What it can do that yours cannot, each in a full sentence. */
+  newRisks: z.array(z.string()),
+  warnings: z.array(z.string()),
+  changedByYou: z.boolean(),
+});
+export type SkillUpdateSchema = z.infer<typeof skillUpdateSchema>;
+
 export const requestSchemas = {
   appVersion: z.undefined(),
   restart: z.undefined(),
@@ -118,6 +197,41 @@ export const requestSchemas = {
   }),
   deleteAgent: projectSchema.extend({ name: agentNameSchema }),
   startTeam: projectSchema,
+
+  listSkills: projectSchema,
+  readSkill: skillPayloadSchema,
+  /** `createSkills` checks the rest, and says in plain words what is wrong. */
+  createSkill: projectSchema.extend({
+    name: z.string(),
+    about: z.string(),
+    text: z.string(),
+  }),
+  /** Writes SKILL.md, but only when it still says `before`. */
+  saveSkill: skillPayloadSchema.extend({
+    before: z.string(),
+    text: z.string(),
+  }),
+  pickSkillFolder: projectSchema,
+  /** Adds the folder you picked last. The page never sends a path. */
+  addSkill: projectSchema,
+  removeSkill: skillPayloadSchema,
+
+  listOnline: z.undefined(),
+  searchOnline: z.object({ query: z.string().trim().max(200) }),
+  readOnline: z.object({ url: linkSchema }),
+  /** Adds the commit that `readOnline` showed, also when there is a newer one. */
+  addOnline: projectSchema.extend({
+    url: linkSchema,
+    commit: z.string().regex(/^[0-9a-f]{40}$/),
+  }),
+  /** Asks GitHub at most once an hour, unless you `asked` for it. */
+  checkUpdates: projectSchema.extend({ asked: z.boolean().optional() }),
+  readUpdate: ownSkillSchema,
+  /** Applies what `readUpdate` showed. Your own changes need `replace`. */
+  applyUpdate: ownSkillSchema.extend({ replace: z.boolean().optional() }),
+  keepMine: ownSkillSchema,
+  restoreOld: ownSkillSchema,
+  linkSource: ownSkillSchema.extend({ url: linkSchema }),
 
   listBoards: z.undefined(),
   readBoard: projectSchema,
@@ -256,6 +370,35 @@ export type SpokenSchema = {
   missing: boolean;
   lines: { id: string; at: number; text: string }[];
 };
+
+export type SkillScope = z.infer<typeof skillPayloadSchema>['scope'];
+
+export type SkillSchema = {
+  /** The name of its folder, and what agents list in `skills`. */
+  name: string;
+  scope: SkillScope;
+  /** Empty when there is none. */
+  about: string;
+  /** What is wrong with it, in a short sentence. Empty when all is well. */
+  note: string;
+  /** False only when the other folder has the same name, and that one is used. */
+  counts: boolean;
+  /** False without a SKILL.md: Claude Code does not see it then. */
+  isSkill: boolean;
+  /** The agents that have it. Empty when it does not count. */
+  users: string[];
+};
+
+/** The path is seen from the folder of the skill, with `/`. */
+export type SkillFileSchema = { path: string; size: number };
+
+export type SkillDetailSchema = SkillSchema & {
+  /** The text is null when a file is big or not plain text. */
+  files: (SkillFileSchema & { text: string | null })[];
+  warnings: string[];
+};
+
+export type PickedSkillSchema = { name: string; files: SkillFileSchema[] };
 
 export type CommandSchema = { name: string; about: string; hint: string };
 
@@ -416,6 +559,24 @@ export type RequestResult = {
   saveAgent: null;
   deleteAgent: null;
   startTeam: null;
+  listSkills: SkillSchema[];
+  readSkill: SkillDetailSchema;
+  createSkill: null;
+  saveSkill: null;
+  /** Null when you closed it without choosing. */
+  pickSkillFolder: PickedSkillSchema | null;
+  addSkill: null;
+  removeSkill: null;
+  listOnline: OnlineSkillSchema[];
+  searchOnline: OnlineSkillSchema[];
+  readOnline: OnlineReadSchema;
+  addOnline: null;
+  checkUpdates: SourceCheckSchema;
+  readUpdate: SkillUpdateSchema;
+  applyUpdate: null;
+  keepMine: null;
+  restoreOld: null;
+  linkSource: null;
   listBoards: BoardMoodSchema[];
   readBoard: BoardSchema;
   listTickets: StepPageSchema;

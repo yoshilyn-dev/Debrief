@@ -46,6 +46,20 @@ describe('createRemoteAnswer', () => {
     }
   );
 
+  it.each([
+    ...['listSkills', 'readSkill', 'createSkill', 'saveSkill'],
+    ...['pickSkillFolder', 'addSkill', 'removeSkill'],
+    ...['listOnline', 'searchOnline', 'readOnline', 'addOnline'],
+    ...['checkUpdates', 'readUpdate', 'applyUpdate', 'keepMine'],
+    ...['restoreOld', 'linkSource'],
+  ])('never lets a phone use %s, also in a project you trust', async (name) => {
+    expect(requestSchemas).toHaveProperty(name);
+    const skill = { project: SHOP, scope: 'project', name: 'pixels' };
+    const payload = { ...skill, about: 'Hi', before: 'Hi', text: 'Hi' };
+    expect(await ask(name, payload)).toHaveProperty('error');
+    expect(answer).not.toHaveBeenCalled();
+  });
+
   it('refuses projects you did not add or trust', async () => {
     const refused = [BLOG, `${SHOP}\\src`, 'C:\\work', '\\\\evil\\share', ''];
     for (const project of refused) {

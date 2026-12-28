@@ -1,0 +1,288 @@
+.setup .setup-tabs {
+  flex: none;
+  padding: 4px 26px 10px;
+}
+.skills-bar .button {
+  padding: 6px 14px;
+  font-size: 14px;
+}
+.skills-bar input {
+  flex: 1 1 110px;
+  min-width: 110px;
+  max-width: 220px;
+  margin-left: auto;
+  padding: 7px 12px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: #1d1d1d;
+  font-size: 14px;
+  outline-offset: 0;
+}
+.skills-bar input::placeholder {
+  color: var(--on-quiet);
+}
+.skills-bar input::-webkit-search-cancel-button {
+  display: none;
+}
+.skills-find {
+  display: flex;
+  flex: 1 1 260px;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.skills-find input {
+  max-width: 320px;
+}
+.skills-bar > .problem {
+  flex: 1 0 100%;
+}
+.skills-bar > .skills-said {
+  flex: 1 0 100%;
+  margin: 0;
+}
+/* Out of the row, but still there for screen readers. */
+.skills-bar > .skills-said:empty {
+  position: absolute;
+}
+.skill-list {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 6px;
+  min-height: 0;
+  padding: 2px 26px 18px;
+  overflow: hidden auto;
+  scrollbar-color: #3a3a3a transparent;
+  scrollbar-width: thin;
+}
+.skill-list h3 {
+  color: var(--on-quiet);
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.skill-list > ul + h3 {
+  margin-top: 14px;
+}
+.skill-list > ul,
+.skill-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.skill-list > ul:empty {
+  display: none;
+}
+.skill-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  width: 100%;
+  padding: 10px 14px 11px;
+  background: #1d1d1d;
+  border-radius: 11px;
+  outline-offset: -4px;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.skill-row:hover {
+  background: #2b2b2b;
+}
+.skill-row > * {
+  grid-column: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.skill-row b {
+  font-weight: 600;
+}
+.skill-row .skill-users {
+  display: flex;
+  flex-wrap: wrap;
+  grid-row: 1 / 5;
+  grid-column: 2;
+  align-self: center;
+  justify-content: flex-end;
+  max-width: 136px;
+}
+.skill-about {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.skill-row small,
+.skill-none {
+  color: var(--on-quiet);
+}
+.skill-mark {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px 2px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px currentColor;
+  font-style: normal;
+}
+.skill-mark.counts {
+  background: var(--on);
+  color: var(--ink);
+}
+.skill-row .skill-note {
+  color: var(--on);
+}
+.skill-row[aria-pressed="true"] {
+  background: var(--on);
+  color: var(--ink);
+}
+.skill-row:where([aria-pressed="true"]) small {
+  color: #55554f;
+}
+.skill-row:where([aria-pressed="true"]) .skill-note {
+  color: var(--ink);
+}
+.skill-row:where([aria-pressed="true"]) .skill-mark.counts {
+  background: var(--ink);
+  color: var(--on);
+}
+
+/* The board is always dark, and the side is not. */
+.skill-choices {
+  margin-top: 14px;
+}
+.skill-choices .skill-row {
+  background: var(--soft);
+  color: var(--ink);
+}
+.skill-choices :where(.skill-row) small {
+  color: var(--quiet);
+}
+.skill-choices .skill-row:hover {
+  background: var(--soft-hover);
+}
+.skill-source {
+  overflow-wrap: anywhere;
+}
+.skill-source p {
+  margin-top: 6px;
+}
+.skill-side fieldset > p + .buttons,
+.skill-new .button {
+  margin-top: 10px;
+}
+.skill-new p {
+  margin: 0;
+}
+
+.skill-side > p {
+  overflow-wrap: anywhere;
+}
+.skill-warnings {
+  box-shadow: inset 0 0 0 1px var(--removed);
+  overflow-wrap: anywhere;
+}
+.skill-warnings b {
+  color: var(--removed);
+}
+.skill-end {
+  display: block;
+  scroll-margin-bottom: 20px;
+}
+.remove + .skill-end {
+  margin-top: 16px;
+}
+.setup-side .skill-edit {
+  max-height: 480px;
+  font: 400 13px / 1.5 var(--mono);
+}
+.skill-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.skill-files p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+.skill-files code {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.skill-files small {
+  flex: none;
+}
+.skill-files .source {
+  max-height: 420px;
+  overflow-y: auto;
+  scrollbar-color: #5c5c5a transparent;
+  scrollbar-width: thin;
+}
+.skill-files .change {
+  display: block;
+  max-height: 420px;
+  margin: 6px 0 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.skill-ticks small {
+  display: block;
+}
+.skill-ticks > small {
+  margin-top: 6px;
+}
+.skill-ticks .problem {
+  margin-top: 8px;
+}
+.skill-side .field input[type="text"] {
+  display: block;
+  width: 100%;
+  padding: 9px 13px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.skill-side .field input + small {
+  margin-top: 6px;
+}
+.skill-side fieldset > p {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.skill-side fieldset > .problem {
+  margin-top: 16px;
+}
+
+@container (max-width: 960px) {
+  .setup .setup-tabs {
+    padding: 4px 18px 8px;
+  }
+  .skill-list {
+    padding: 2px 18px 14px;
+  }
+}
+@container (max-width: 700px) {
+  .route-bar .tabs:where(.skills-bar *) {
+    order: 0;
+  }
+}
+/* The tab above says it already, and the buttons need the room. */
+@container (max-width: 800px) {
+  .skills-bar h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skill-row {
+    transition: none;
+  }
+}
