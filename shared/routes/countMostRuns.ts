@@ -1,7 +1,8 @@
 import type { RouteSchema, WireSchema } from '../board';
-import { DONE, START } from '../steps';
+import { DONE, START, YOU } from '../steps';
 
 import { findCircle } from './findCircle';
+import { isDetour } from './isDetour';
 import { listReach } from './listReach';
 
 /** The most blocks on a way between these two, both included. */
@@ -45,8 +46,11 @@ export const countMostRuns = (
       : Math.max(...runs);
   });
   const once = Math.max(0, measure(forward, START, DONE) - 2);
+  const detours = wires
+    .filter((wire) => isDetour(wire) && wire.to !== YOU)
+    .map(({ most }) => most);
   return Math.min(
-    loops.reduce((sum, runs) => sum + runs, once),
+    [...loops, ...detours].reduce((sum, runs) => sum + runs, once),
     mostRuns
   );
 };

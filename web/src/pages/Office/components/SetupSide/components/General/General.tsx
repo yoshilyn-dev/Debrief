@@ -14,7 +14,7 @@ const TOKEN_STEP = 250_000;
 
 type Props = {
   setup: SetupSchema;
-  /** The route that is open. */
+  /** The workflow that is open. */
   children: ReactNode;
   unsaved: string[];
   dark: boolean;
@@ -55,7 +55,7 @@ export const General = ({
         </div>
       )}
       {children}
-      <h2 className='for-all'>For all routes</h2>
+      <h2 className='for-all'>For all workflows</h2>
       <div className='field across'>
         <span>Agent runs for one ticket</span>
         <Amount

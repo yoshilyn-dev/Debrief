@@ -197,7 +197,6 @@ export const Board = ({
       ) : view === 'open' ? (
         <Stage
           steps={steps}
-          places={0}
           lit={(id) =>
             findStep(id)?.tickets.some((ticket) =>
               findAgentOn(ticket, board)

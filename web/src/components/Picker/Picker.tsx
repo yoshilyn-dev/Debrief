@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  Fragment,
   type KeyboardEvent,
   type ReactNode,
   useEffect,
@@ -17,12 +18,18 @@ const EDGE = 10;
 /** The widest the menu gets, also in the styles. */
 const WIDTH = 356;
 const TYPING_PAUSE = 700;
+/** With less room it opens to the other side. */
+const LEAST = 220;
 
 type PickerOption<T extends string> = {
   value: T;
   name: string;
   about?: string;
   icon?: ReactNode;
+  /** Stands above it, and above those that follow. */
+  title?: string;
+  /** Can't be chosen, and `about` says why. */
+  shut?: boolean;
 };
 
 type Props<T extends string> = {
@@ -48,7 +55,7 @@ export const Picker = <T extends string>({
   onChange,
   face,
   footer,
-  opens = 'down',
+  opens: wanted = 'down',
   onBoard,
 }: Props<T>) => {
   const id = useId();
@@ -57,20 +64,27 @@ export const Picker = <T extends string>({
   const typing = useRef({ text: '', at: 0 });
   const [place, setPlace] = useState<Place | null>(null);
   const [active, setActive] = useState(0);
+  const [opens, setOpens] = useState(wanted);
   const open = place !== null;
   const chosen = options.find((option) => option.value === value);
 
   const show = () => {
     if (!button.current) return;
     const at = button.current.getBoundingClientRect();
-    const offset = opens === 'up' ? innerHeight - at.top : at.bottom;
+    const isTight =
+      wanted === 'down' &&
+      innerHeight - at.bottom < LEAST &&
+      at.top > innerHeight - at.bottom;
+    const side = isTight ? 'up' : wanted;
+    setOpens(side);
+    const offset = side === 'up' ? innerHeight - at.top : at.bottom;
     setPlace({
       ...(onBoard
         ? {
             right: Math.min(innerWidth - at.right, innerWidth - WIDTH - EDGE),
           }
         : { left: Math.min(at.left, innerWidth - WIDTH - EDGE) }),
-      [opens === 'up' ? 'bottom' : 'top']: offset + GAP,
+      [side === 'up' ? 'bottom' : 'top']: offset + GAP,
       maxHeight: innerHeight - offset - GAP - EDGE,
     });
     const index = options.findIndex((option) => option.value === value);
@@ -82,7 +96,7 @@ export const Picker = <T extends string>({
   };
   const choose = (index: number) => {
     const option = options[index];
-    if (!option) return;
+    if (!option || option.shut) return;
     setActive(index);
     if (option.value !== value) onChange(option.value);
     if (!footer) close();
@@ -121,6 +135,11 @@ export const Picker = <T extends string>({
     };
   }, [open]);
 
+  const findExtras = () => [
+    ...(menu.current?.querySelectorAll<HTMLElement>(
+      '[tabindex="0"], .picker-footer :is(button, input):not(:disabled)'
+    ) ?? []),
+  ];
   const moveTo = (index: number) => {
     const next = Math.max(0, Math.min(options.length - 1, index));
     setActive(next);
@@ -148,7 +167,7 @@ export const Picker = <T extends string>({
       return;
     }
     if (key === 'Tab') {
-      const extra = menu.current?.querySelector<HTMLElement>('[tabindex="0"]');
+      const [extra] = findExtras();
       if (!extra || event.shiftKey) return setPlace(null);
       event.preventDefault();
       extra.focus();
@@ -160,6 +179,7 @@ export const Picker = <T extends string>({
       Home: () => moveTo(0),
       End: () => moveTo(options.length - 1),
       Enter: () => {
+        if (options[active]?.shut) return;
         choose(active);
         close();
       },
@@ -174,6 +194,9 @@ export const Picker = <T extends string>({
 
   const handleMenuKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Tab') return;
+    const extras = findExtras();
+    const last = event.shiftKey ? extras[0] : extras.at(-1);
+    if (event.target !== last) return;
     event.preventDefault();
     close();
   };
@@ -213,24 +236,31 @@ export const Picker = <T extends string>({
               onMouseDown={(event) => event.preventDefault()}
             >
               {options.map((option, index) => (
-                // biome-ignore lint/a11y/useKeyWithClickEvents: the button keeps the focus and takes the keyboard
-                // biome-ignore lint/a11y/useFocusableInteractive: the button points here with aria-activedescendant
-                <div
-                  key={option.value}
-                  id={`${id}-${index}`}
-                  role='option'
-                  aria-selected={option.value === value}
-                  className={
-                    (index === active ? 'active' : '') +
-                    (option.icon ? ' with-icon' : '')
-                  }
-                  onPointerMove={() => index !== active && setActive(index)}
-                  onClick={() => choose(index)}
-                >
-                  {option.icon}
-                  <b>{option.name}</b>
-                  {option.about && <small>{option.about}</small>}
-                </div>
+                <Fragment key={option.value}>
+                  {option.title && (
+                    <p className='picker-title' role='presentation'>
+                      {option.title}
+                    </p>
+                  )}
+                  {/* biome-ignore lint/a11y/useKeyWithClickEvents: the button keeps the focus and takes the keyboard */}
+                  {/* biome-ignore lint/a11y/useFocusableInteractive: the button points here with aria-activedescendant */}
+                  <div
+                    id={`${id}-${index}`}
+                    role='option'
+                    aria-selected={option.value === value}
+                    aria-disabled={option.shut}
+                    className={
+                      (index === active ? 'active' : '') +
+                      (option.icon ? ' with-icon' : '')
+                    }
+                    onPointerMove={() => index !== active && setActive(index)}
+                    onClick={() => choose(index)}
+                  >
+                    {option.icon}
+                    <b>{option.name}</b>
+                    {option.about && <small>{option.about}</small>}
+                  </div>
+                </Fragment>
               ))}
             </div>
             {footer && <div className='picker-footer'>{footer}</div>}

@@ -14,11 +14,9 @@ const route = addBlock(
 const keep = (selected: SetupSelected) =>
   keepSelected(selected, { steps }, route);
 
-it('forgets a step and a wire that are gone', () => {
-  const wire = { kind: 'wire', from: 'start', to: 'doing/bob' } as const;
-  expect(keep(wire)).toBe(wire);
-  expect(keep({ ...wire, to: 'done' })).toBeNull();
-  expect(keep({ kind: 'step', id: 'spec' })).not.toBeNull();
+it('forgets a step that is gone, or only on other routes', () => {
+  expect(keep({ kind: 'step', id: 'doing' })).not.toBeNull();
+  expect(keep({ kind: 'step', id: 'spec' })).toBeNull();
   expect(keep({ kind: 'step', id: 'gone' })).toBeNull();
 });
 it('leaves an agent to the list of agents', () => {

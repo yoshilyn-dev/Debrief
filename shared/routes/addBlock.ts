@@ -7,6 +7,7 @@ import type {
 import { DONE, START } from '../steps';
 
 import { createWire } from './createWire';
+import { isDetour } from './isDetour';
 import { listReach } from './listReach';
 import { readBlockId } from './readBlockId';
 import { toBlockId } from './toBlockId';
@@ -27,7 +28,8 @@ export const addBlock = (
     const same = toBlockId(mate);
     const swap = (end: string) => (end === same ? id : end);
     const copied = wires
-      .filter(({ from, to }) => from === same || to === same)
+      // Nobody can have two rows for being stuck, so those lead to one only.
+      .filter((one) => one.from === same || (one.to === same && !isDetour(one)))
       .map((one) => ({ ...one, from: swap(one.from), to: swap(one.to) }));
     return { ...route, blocks, wires: [...wires, ...copied] };
   }

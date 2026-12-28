@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { MascotPicker } from '../MascotPicker/MascotPicker';
 import { MdFile } from '../MdFile/MdFile';
 import { Remove } from '../Remove/Remove';
-import { Ways } from '../Ways/Ways';
+import { Rows } from '../Rows/Rows';
 
 import { Chips } from '~/components/Chips/Chips';
 import { EffortBar } from '~/components/EffortBar/EffortBar';
@@ -20,6 +20,7 @@ import { fitHow } from '~/utils/fitHow';
 import { joinWords } from '~/utils/joinWords';
 import { moveBlock } from '~/utils/moveBlock';
 import { nameModel } from '~/utils/nameModel';
+import { nameStep } from '~/utils/nameStep';
 import { toAgentName } from '~/utils/toAgentName';
 import type {
   AgentFormSchema,
@@ -27,10 +28,10 @@ import type {
   FlowSchema,
   RouteSchema,
   SetupSchema,
-  WireSchema,
 } from '~shared/board';
 import type { HowSchema } from '~shared/contract';
 import { nameAgent } from '~shared/nameAgent';
+import { listRouteSteps } from '~shared/routes/routeSteps';
 import { toBlockId } from '~shared/routes/toBlockId';
 
 const INHERIT = 'inherit';
@@ -55,7 +56,6 @@ type Props = {
   onForm: (form: AgentFormSchema) => void;
   onFlow: (flow: FlowSchema) => void;
   onRoute: (route: RouteSchema) => void;
-  onWire: (wire: WireSchema) => void;
   onSave: () => void;
   onUndo: () => void;
   onRemove: () => void;
@@ -74,7 +74,6 @@ export const AgentPanel = ({
   onForm,
   onFlow,
   onRoute,
-  onWire,
   onSave,
   onUndo,
   onRemove,
@@ -189,12 +188,12 @@ export const AgentPanel = ({
             label='Works on'
             value={place}
             options={[
-              ...steps.map(({ id, name }) => ({
+              ...listRouteSteps(route, steps).map(({ id, name }) => ({
                 value: id,
                 name,
                 about: listOthers(id),
               })),
-              { value: '', name: 'Nothing here', about: 'Waits on the bench' },
+              { value: '', name: 'Not used here' },
             ]}
             onChange={(next) =>
               onRoute(
@@ -211,7 +210,7 @@ export const AgentPanel = ({
             }
           />
           {flow.routes.length > 1 && (
-            <small>{`On the route ${route.name}. The others have their own.`}</small>
+            <small>{`Only in “${route.name}”. It can work elsewhere in another workflow.`}</small>
           )}
         </div>
       )}
@@ -237,32 +236,17 @@ export const AgentPanel = ({
       {route &&
         blocks.map((block) => {
           const from = toBlockId(block);
-          const step = steps.find(({ id }) => id === block.step);
-          const isOnlyOne = blocks.length === 1;
-          const where = isOnlyOne ? '' : ` in ${step?.name}`;
-          const canFail =
-            step?.kind === 'check' ||
-            route.wires.some(
-              (one) => one.from === from && one.when === 'failed'
-            );
-          const shown = { from, route, steps, onRoute, onWire };
+          const where =
+            blocks.length > 1 ? ` after ${nameStep(block.step, steps)}` : '';
           return (
-            <Fragment key={from}>
-              <Ways
-                {...shown}
-                label={`When it’s done${where}`}
-                add='Add a way'
-                when='done'
-              />
-              {canFail && (
-                <Ways
-                  {...shown}
-                  label={`When it fails${where}, back to`}
-                  add='Add a way back'
-                  when='failed'
-                />
-              )}
-            </Fragment>
+            <Rows
+              key={`${route.id} ${from}`}
+              label={`What happens next${where}`}
+              from={from}
+              flow={flow}
+              route={route}
+              onRoute={onRoute}
+            />
           );
         })}
       <div className='field across'>
@@ -326,12 +310,15 @@ export const AgentPanel = ({
         />
       )}
       {(setup.skills.length > 0 || form.skills.length > 0) && (
-        <Chips
-          label='Skills'
-          options={toOptions(setup.skills, form.skills)}
-          chosen={form.skills}
-          onChange={(skills) => change({ skills })}
-        />
+        <>
+          <Chips
+            label='Skills'
+            options={toOptions(setup.skills, form.skills)}
+            chosen={form.skills}
+            onChange={(skills) => change({ skills })}
+          />
+          <small>{`They count in all its workflows${agent.scope === 'user' ? ', in all your projects' : ''}.`}</small>
+        </>
       )}
       <Chips
         label='Allowed to'

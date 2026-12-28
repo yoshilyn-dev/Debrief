@@ -267,7 +267,7 @@ describe.concurrent('a swarm', { timeout: 60_000 }, () => {
     await expect(ask(named)).rejects.toThrow('somebody who reviews');
     await expect(ask({ ...asked, route: 'gone' })).rejects.toThrow('Setup');
     const who = { ...asked, route: 'quick', agent: 'backend' };
-    await expect(ask(who)).rejects.toThrow('not on this route');
+    await expect(ask(who)).rejects.toThrow('not in this workflow');
     expect(await count()).toEqual(NOTHING);
     await ask(asked);
     const tickets = await readTickets(app.boards, project);
@@ -594,7 +594,7 @@ describe.concurrent('a swarm', { timeout: 60_000 }, () => {
     await build(2);
     await settled(['1 doing stuck', '2 doing ready']);
     const [first] = await readTickets(app.boards, project);
-    expect(first?.problem).toContain('Nobody on its route can choose');
+    expect(first?.problem).toContain('Nobody in its workflow can choose');
     app.flow = { ...app.flow, routes };
     await app.boards.refresh(project);
     await app.boards.retry({ project, ticket: 1 });

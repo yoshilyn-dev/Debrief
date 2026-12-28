@@ -4,6 +4,7 @@ import type { StepSchema } from '../board';
 import { USUAL_STEPS } from '../steps';
 
 import { addBlock } from './addBlock';
+import { createWire } from './createWire';
 import { cutCircles } from './cutCircles';
 import { draftRoute } from './draftRoute';
 import { listProblems } from './listProblems';
@@ -48,6 +49,25 @@ describe('addBlock', () => {
     expect(list(route)).toContain('doing/eve to review/bob');
     expect(list(route)).toContain('review/bob back to doing/eve');
     expect(listProblems(route, steps)).toEqual([]);
+  });
+  it('gives the second one its own rows for being stuck', () => {
+    const route = build('doing/ann', 'review/bob', 'commit/dan');
+    const detours = [
+      createWire({ from: 'doing/ann', to: 'doing/ann', when: 'stuck' }, steps),
+      createWire({ from: 'doing/ann', to: 'you', when: 'changed' }, steps),
+      createWire({ from: 'commit/dan', to: 'doing/ann', when: 'stuck' }, steps),
+    ];
+    const more = addBlock(
+      { ...route, wires: [...route.wires, ...detours] },
+      { step: 'doing', agent: 'eve' },
+      steps
+    );
+    expect(listProblems(more, steps)).toEqual([]);
+    const own = more.wires.filter(({ when }) => when !== 'done');
+    expect(own.filter(({ from }) => from === 'doing/eve')).toMatchObject([
+      { to: 'doing/eve', when: 'stuck' },
+      { to: 'you', when: 'changed' },
+    ]);
   });
   it('asks you before anything is committed', () => {
     const route = build('doing/ann', 'review/bob', 'commit/dan');

@@ -20,8 +20,6 @@ type Props = Omit<ComponentProps<'button'>, 'className' | 'type'> & {
   pose: Pose;
   selected: boolean;
   about: string;
-  nameless?: boolean;
-  held?: boolean;
 };
 
 export const Pal = ({
@@ -32,8 +30,6 @@ export const Pal = ({
   pose,
   selected,
   about,
-  nameless,
-  held,
   ...events
 }: Props) => {
   const button = useRef<HTMLButtonElement>(null);
@@ -46,12 +42,7 @@ export const Pal = ({
     return () => clearTimeout(timer);
   }, []);
 
-  const classes = [
-    'pal',
-    inAir && 'air',
-    held && 'held',
-    pose === 'cheer' && 'cheer',
-  ];
+  const classes = ['pal', inAir && 'air', pose === 'cheer' && 'cheer'];
   return (
     <button
       ref={button}
@@ -63,14 +54,8 @@ export const Pal = ({
       aria-pressed={selected}
       {...events}
     >
-      <Mascot
-        name={mascot}
-        pose={inAir || held ? 'cheer' : pose}
-        scale={scale}
-      />
-      <span className={nameless ? 'unseen' : 'pal-name'}>
-        {nameAgent(agent)}
-      </span>
+      <Mascot name={mascot} pose={inAir ? 'cheer' : pose} scale={scale} />
+      <span className='pal-name'>{nameAgent(agent)}</span>
       <span className='unseen'>{`, ${about}`}</span>
     </button>
   );

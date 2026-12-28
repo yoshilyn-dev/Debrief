@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 type Props = {
   label: string;
@@ -24,6 +24,7 @@ export const SavedText = ({
   placeholder,
   onSave,
 }: Props) => {
+  const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(value);
   const [before, setBefore] = useState(value);
@@ -32,7 +33,9 @@ export const SavedText = ({
     setText(value);
   }
   useEffect(() => {
-    if (isNew) input.current?.select();
+    if (!isNew) return;
+    input.current?.focus();
+    input.current?.select();
   }, [isNew]);
 
   const save = () => {
@@ -43,19 +46,27 @@ export const SavedText = ({
 
   if (isName) {
     return (
-      <input
-        ref={input}
-        className='name'
-        aria-label={label}
-        maxLength={max}
-        spellCheck={false}
-        value={text}
-        onChange={({ target }) => setText(target.value)}
-        onBlur={save}
-        onKeyDown={({ key, currentTarget }) => {
-          if (key === 'Enter') currentTarget.blur();
-        }}
-      />
+      <>
+        <input
+          ref={input}
+          className='name'
+          aria-label={label}
+          aria-describedby={note && id}
+          maxLength={max}
+          spellCheck={false}
+          value={text}
+          onChange={({ target }) => setText(target.value)}
+          onBlur={save}
+          onKeyDown={({ key, currentTarget }) => {
+            if (key === 'Enter') currentTarget.blur();
+          }}
+        />
+        {note && (
+          <small id={id} className='name-note'>
+            {note}
+          </small>
+        )}
+      </>
     );
   }
   return (

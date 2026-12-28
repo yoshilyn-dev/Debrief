@@ -26,7 +26,12 @@ const savedFlowSchema = z.preprocess(upgradeFlow, flowSchema);
 
 const FIRST_FLOW: FlowSchema = {
   steps: USUAL_STEPS,
-  routes: [draftRoute('feature', { steps: USUAL_STEPS, routes: [] })],
+  routes: [
+    {
+      ...draftRoute('feature', { steps: USUAL_STEPS, routes: [] }),
+      steps: USUAL_STEPS.map(({ id }) => id),
+    },
+  ],
   mascots: {},
   ...FIRST_LIMITS,
   atOnce: 2,

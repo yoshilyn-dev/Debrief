@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 import { Picker } from '~/components/Picker/Picker';
 import type { Draft } from '~/utils/createRoute';
 import type { FlowSchema, RouteSchema } from '~shared/board';
@@ -6,14 +8,22 @@ import { listProblems } from '~shared/routes/listProblems';
 
 const MOST = 12;
 const DRAFTS: { value: Draft; name: string; about: string }[] = [
-  { value: 'feature', name: 'Feature', about: 'Everybody on your first route' },
+  {
+    value: 'feature',
+    name: 'Full team',
+    about: 'Everybody from your first workflow',
+  },
   {
     value: 'quick',
-    name: 'Quick fix',
-    about: 'Your first route without spec and split',
+    name: 'Builder and reviewer',
+    about: 'Your first one, without spec and split',
   },
-  { value: 'question', name: 'Question', about: 'One agent that answers you' },
-  { value: 'empty', name: 'Empty', about: 'You place everybody yourself' },
+  {
+    value: 'question',
+    name: 'Research',
+    about: 'One agent that looks into it',
+  },
+  { value: 'empty', name: 'Empty', about: 'You add the steps yourself' },
 ];
 
 type Props = {
@@ -25,12 +35,21 @@ type Props = {
 
 export const RouteBar = ({ flow, route, onOpen, onAdd }: Props) => {
   const { routes, steps, mostRuns } = flow;
+  const tabs = useRef<HTMLElement>(null);
+  const openId = route?.id;
+  useEffect(() => {
+    if (!openId) return;
+    tabs.current
+      ?.querySelector('[aria-current="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [openId]);
   const [problem] = route ? listProblems(route, steps) : [];
   const runs = route ? countMostRuns(route, mostRuns) : 0;
 
   return (
     <div className='route-bar'>
-      <nav aria-label='Routes'>
+      <h2>Team</h2>
+      <nav ref={tabs} className='tabs' aria-label='Workflows'>
         {routes.map(({ id, name }) => (
           <button
             key={id}
@@ -43,8 +62,8 @@ export const RouteBar = ({ flow, route, onOpen, onAdd }: Props) => {
         ))}
         {routes.length < MOST && (
           <Picker<Draft | ''>
-            label='Start a new route from'
-            face='New route'
+            label='Start a new workflow with'
+            face='New workflow'
             value=''
             options={DRAFTS}
             onChange={(draft) => draft && onAdd(draft)}

@@ -16,6 +16,7 @@ import { createCopies } from '../copies/createCopies';
 import { createSetup } from './createSetup';
 
 import type { RouteSchema, WireSchema } from '~shared/board';
+import { requestSchemas } from '~shared/contract';
 import { listProblems } from '~shared/routes/listProblems';
 
 let root: string;
@@ -44,7 +45,14 @@ describe('createSetup', () => {
           { id: 'doing' },
           { id: 'review' },
         ],
-        routes: [{ id: 'feature', blocks: [], wires: [] }],
+        routes: [
+          {
+            id: 'feature',
+            steps: ['spec', 'todo', 'doing', 'review'],
+            blocks: [],
+            wires: [],
+          },
+        ],
         mostRuns: 10,
         mostTokens: 1_000_000,
         pauseAt: 80,
@@ -65,6 +73,11 @@ describe('createSetup', () => {
       'Question',
     ]);
     expect(routes.flatMap((route) => listProblems(route, steps))).toEqual([]);
+    expect(routes.map((route) => route.steps)).toEqual([
+      ['spec', 'todo', 'doing', 'review'],
+      ['doing', 'review'],
+      ['spec'],
+    ]);
     const asked = routes.flatMap(({ wires }) => wires.filter((w) => w.ask));
     expect(asked).toMatchObject([{ from: 'spec/translator' }]);
   });
@@ -75,6 +88,71 @@ describe('createSetup', () => {
     await setup.saveFlow(root, { ...flow, steps });
     await setup.startTeam(root);
     expect((await setup.readFlow(root)).steps.at(-1)).toEqual(own);
+  });
+  /** The way the window does it, so also through the check of a request. */
+  const saveUnchanged = async (saved: object) => {
+    const file = join(root, '.claude/office.json');
+    writeFileSync(file, JSON.stringify(saved));
+    const { flow } = await setup.read(root);
+    const asked = requestSchemas.saveFlow.parse({ project: root, flow });
+    await setup.saveFlow(root, asked.flow);
+    return JSON.parse(readFileSync(file, 'utf8'));
+  };
+  it('keeps keys it does not know, and only adds the steps', async () => {
+    await setup.startTeam(root);
+    const flow = await setup.readFlow(root);
+    const mark = <T extends object>(one: T) => ({ ...one, later: { a: [1] } });
+    const bare = flow.routes.map(({ steps: _, ...route }) =>
+      mark({
+        ...route,
+        blocks: route.blocks.map(mark),
+        wires: route.wires.map(mark),
+      })
+    );
+    const steps = flow.steps.map(mark);
+    const saved = mark({ ...flow, steps, routes: bare });
+    const routes = bare.map((route, i) => ({
+      ...route,
+      steps: flow.routes[i]?.steps,
+    }));
+    expect(await saveUnchanged(saved)).toEqual({ ...saved, routes });
+    expect(await saveUnchanged({ ...saved, routes })).toEqual({
+      ...saved,
+      routes,
+    });
+  });
+  it('keeps them in a file from before there were routes', async () => {
+    await setup.startTeam(root);
+    const places = [
+      { agent: 'reviewer', step: 'review', later: 1 },
+      { agent: 'backend', step: 'doing', later: 2 },
+    ];
+    const saved = await saveUnchanged({
+      ...{ places, share: 'turns', askAfter: [], rounds: 5, later: 3 },
+      ...{ mascots: {}, atOnce: 3, pauseAt: 70, bring: [] },
+    });
+    expect(saved).toMatchObject({
+      later: 3,
+      routes: [{ steps: ['doing', 'review'], blocks: [...places].reverse() }],
+    });
+  });
+  it('keeps rows for being stuck, also when they go round', async () => {
+    await setup.startTeam(root);
+    const flow = await setup.readFlow(root);
+    const [route, ...others] = flow.routes as [RouteSchema];
+    const row = (from: string, to: string, when: WireSchema['when']) => ({
+      ...{ from, to, when, ask: false, most: 2, hint: '', later: 1 },
+    });
+    const detours = [
+      row('doing/backend', 'doing/backend', 'stuck'),
+      row('doing/backend', 'doing/frontend', 'changed'),
+      row('doing/frontend', 'doing/backend', 'stuck'),
+      row('doing/frontend', 'you', 'changed'),
+    ];
+    const next = { ...route, wires: [...detours, ...route.wires] };
+    const saved = { ...flow, routes: [next, ...others] };
+    expect(await saveUnchanged(saved)).toEqual(saved);
+    expect(listProblems(next, flow.steps)).toEqual([]);
   });
   it('neither saves nor reads a circle', async () => {
     await setup.startTeam(root);

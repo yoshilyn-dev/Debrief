@@ -31,8 +31,28 @@ describe('listProblems', () => {
     ];
     expect(list(['doing/bob', 'review/dan'], ...wires)).toEqual([]);
   });
+  it('is fine with rows for being stuck', () => {
+    const line: Drawn[] = [
+      ['start', 'doing/bob'],
+      ['doing/bob', 'review/dan'],
+      ['review/dan', 'done'],
+    ];
+    const ids = ['doing/bob', 'review/dan'];
+    const all: Drawn[] = [
+      ...line,
+      ['doing/bob', 'doing/bob', 'stuck'],
+      ['doing/bob', 'you', 'changed'],
+    ];
+    expect(list(ids, ...all)).toEqual([]);
+    const odd: Drawn = ['review/dan', 'you', 'stuck'];
+    expect(list(ids, ...all, odd)[0]).toContain('never say it');
+    expect(list(ids, ...line, ['doing/bob', 'doing/eve', 'stuck'])).toEqual([
+      'A row leads to somebody who is not in this workflow.',
+    ]);
+    expect(list(ids, ...line, ['doing/bob', 'you'])[0]).toContain('to you');
+  });
   it('says what is missing', () => {
-    expect(list([])).toEqual(['Nobody works on this route yet.']);
+    expect(list([])).toEqual(['Nobody works on this workflow yet.']);
     expect(list(['doing/bob'])).toEqual(['Choose who new tickets go to.']);
     const wires: Drawn[] = [['start', 'doing/bob']];
     expect(list(['doing/bob', 'review/dan'], ...wires)).toEqual([
@@ -61,7 +81,7 @@ describe('listProblems', () => {
     const [problem] = list(['doing/bob', 'review/dan'], ...circle);
     expect(problem).toContain('circle');
     expect(list(['doing/bob'], ...circle)).toEqual([
-      'A wire leads to somebody who is not on this route.',
+      'A row leads to somebody who is not in this workflow.',
     ]);
   });
 });

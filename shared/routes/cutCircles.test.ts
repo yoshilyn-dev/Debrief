@@ -17,4 +17,10 @@ it('leaves out only what closes a circle', () => {
     back,
   ]);
   expect(cutCircles([wire('a/a', 'a/a')])).toEqual([]);
+  const detours = [
+    wire('a/a', 'a/a', 'stuck'),
+    wire('c/c', 'a/a', 'stuck'),
+    wire('b/b', 'a/a', 'changed'),
+  ];
+  expect(cutCircles([...detours, ...fine])).toEqual([...detours, ...fine]);
 });

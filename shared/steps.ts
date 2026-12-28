@@ -11,6 +11,8 @@ export const KINDS = [
 /** Every route runs from you to done. No step can be called one of these. */
 export const START = 'start';
 export const DONE = 'done';
+/** Where a wire can send a ticket that needs you. */
+export const YOU = 'you';
 
 export const USUAL_STEPS: StepSchema[] = [
   { id: 'spec', name: 'Spec', kind: 'spec', share: 'split' },

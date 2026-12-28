@@ -6,7 +6,7 @@ import { findCircle } from './findCircle';
 export const cutCircles = (wires: WireSchema[]): WireSchema[] => {
   const kept: WireSchema[] = [];
   for (const wire of wires) {
-    if (wire.when === 'failed' || !findCircle(kept, wire)) kept.push(wire);
+    if (wire.when !== 'done' || !findCircle(kept, wire)) kept.push(wire);
   }
   return kept;
 };

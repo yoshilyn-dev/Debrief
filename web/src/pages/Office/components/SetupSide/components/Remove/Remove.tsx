@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { useSteadyClicks } from '~/hooks/useSteadyClicks';
 
 type Props = {
   what: string;
-  note: string;
+  note: ReactNode;
   disabled?: boolean;
   onRemove: () => void;
 };

@@ -1,60 +1,57 @@
 import { useId } from 'react';
 
 import { Remove } from '../Remove/Remove';
-import { SavedText } from '../SavedText/SavedText';
 
 import { Picker } from '~/components/Picker/Picker';
-import { KIND_TEXT, NEW_STEP } from '~/constants/kinds';
+import { KIND_TEXT, SHARE_TEXT } from '~/constants/kinds';
 import { changeKind } from '~/utils/changeKind';
+import { joinWords } from '~/utils/joinWords';
+import { listRoutesOf } from '~/utils/listRoutesOf';
 import { moveStep } from '~/utils/moveStep';
 import { removeStep } from '~/utils/removeStep';
-import type { FlowSchema, StepSchema } from '~shared/board';
+import type { FlowSchema, RouteSchema, StepSchema } from '~shared/board';
+import { nameAgent } from '~shared/nameAgent';
+import { listRouteSteps } from '~shared/routes/routeSteps';
 import { KINDS } from '~shared/steps';
 
-const SHARE = {
-  split: { name: 'Split', about: 'The one before says who gets what.' },
-  turns: {
-    name: 'Take turns',
-    about: 'Whoever is free takes the next ticket.',
-  },
-};
 const SHARES = ['split', 'turns'] as const;
 
 type Props = {
   flow: FlowSchema;
+  route: RouteSchema;
   step: StepSchema;
   onFlow: (flow: FlowSchema) => void;
   onAllSettings: () => void;
 };
 
-export const StepPanel = ({ flow, step, onFlow, onAllSettings }: Props) => {
+export const StepPanel = ({
+  flow,
+  route,
+  step,
+  onFlow,
+  onAllSettings,
+}: Props) => {
   const group = useId();
   const { steps, routes } = flow;
   const { id, name, kind, share } = step;
-  const at = steps.indexOf(step);
-  const counts = routes.map(
-    ({ blocks }) => blocks.filter((block) => block.step === id).length
+  const shown = listRouteSteps(route, steps);
+  const at = shown.indexOf(step);
+  const using = listRoutesOf(flow, id).map((one) => one.name);
+  const crews = routes.map(({ blocks }) =>
+    blocks.filter((block) => block.step === id).map(({ agent }) => agent)
   );
-  const used = counts.filter((count) => count > 0).length;
-  const change = (changes: Partial<StepSchema>) =>
-    onFlow({
-      ...flow,
-      steps: steps.map((one) => (one === step ? { ...one, ...changes } : one)),
-    });
+  const everybody = [...new Set(crews.flat())].map(nameAgent);
   const move = (by: -1 | 1) =>
-    onFlow({ ...flow, steps: moveStep(steps, id, by) });
+    onFlow({ ...flow, steps: moveStep(steps, id, by, shown) });
 
   return (
     <>
-      <SavedText
-        label='Name'
-        isName
-        isNew={name === NEW_STEP}
-        max={30}
-        value={name}
-        onSave={(next) => change({ name: next })}
-      />
-      <p>A step is a column on your board, for all routes.</p>
+      <h2>{name}</h2>
+      <p>
+        {using.length > 1
+          ? `${joinWords(using)} share this step. What you change here changes in all of them.`
+          : 'Only this workflow uses this step.'}
+      </p>
       <div className='buttons'>
         <button
           type='button'
@@ -67,7 +64,7 @@ export const StepPanel = ({ flow, step, onFlow, onAllSettings }: Props) => {
         <button
           type='button'
           className='button line'
-          disabled={at === steps.length - 1}
+          disabled={at === shown.length - 1}
           onClick={() => move(1)}
         >
           Move right
@@ -86,30 +83,41 @@ export const StepPanel = ({ flow, step, onFlow, onAllSettings }: Props) => {
         />
         <small>{`${KIND_TEXT[kind].about}.`}</small>
       </div>
-      {counts.some((count) => count > 1) && (
+      {crews.some((crew) => crew.length > 1) && (
         <fieldset className='field'>
-          <legend>How they share the work</legend>
+          <legend>Who gets a ticket</legend>
           {SHARES.map((one) => (
             <label key={one} className='tick'>
               <input
                 type='radio'
                 name={group}
                 checked={share === one}
-                onChange={() => change({ share: one })}
+                onChange={() =>
+                  onFlow({
+                    ...flow,
+                    steps: steps.map((other) =>
+                      other === step ? { ...step, share: one } : other
+                    ),
+                  })
+                }
               />
-              <span>{SHARE[one].name}</span>
+              <span>{SHARE_TEXT[one]}</span>
             </label>
           ))}
-          <small>{SHARE[share].about}</small>
+          <small>Each ticket goes to one of them, never to two.</small>
         </fieldset>
       )}
-      {steps.length > 1 ? (
+      {everybody.length > 0 ? (
+        <p className='remove'>
+          {`You can remove this step when nobody works on it. Now ${joinWords(everybody)} ${everybody.length === 1 ? 'does' : 'do'}.`}
+        </p>
+      ) : steps.length > 1 ? (
         <Remove
           what='step'
           note={
-            used
-              ? `Its agents leave ${used === 1 ? '1 route' : `${used} routes`} and wait on the bench.`
-              : 'No route uses it.'
+            using.length > 1
+              ? `It leaves ${joinWords(using)}.`
+              : 'Nobody works on it.'
           }
           onRemove={() => {
             onFlow(removeStep(flow, id));

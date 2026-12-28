@@ -1,414 +1,3 @@
-.setup .stage {
-  --floor: 82px;
-  --perch: 36px;
-  --gap: 48px;
-  --least: 132px;
-  --title: 44px;
-  scroll-padding: 48px 26px 98px;
-}
-.setup .stage-content {
-  min-width: max(
-    calc(
-      var(--count) *
-      var(--least) +
-      var(--count) *
-      var(--gap) +
-      2 *
-      var(--pad)
-    ),
-    calc(var(--places) * 100px + 2 * var(--pad))
-  );
-}
-.setup .columns {
-  grid-template-columns:
-    repeat(var(--steps), minmax(var(--least), 1fr))
-    0 minmax(var(--least), 1fr);
-  padding-bottom: 64px;
-  user-select: none;
-}
-.setup .column h2 {
-  z-index: 3;
-  height: var(--title);
-  overflow: visible;
-}
-/* Wires that scroll by stay under the whole row of titles. */
-.setup .column h2::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0 calc(-1 * var(--gap)) 0 0;
-  background: var(--board);
-  content: "";
-}
-.setup .column:first-of-type h2::before {
-  left: calc(-1 * var(--pad));
-}
-.setup .column:last-of-type h2::before {
-  right: calc(4px - var(--pad));
-}
-.column :where(h2 button) {
-  max-width: calc(100% + 40px);
-  margin: -4px -8px;
-  padding: 4px 8px;
-  border-radius: 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.column :where(h2 button:hover) {
-  color: #fff;
-}
-.column :where(h2 [aria-pressed="true"]) {
-  background: var(--on);
-  color: var(--ink);
-}
-.new-step {
-  position: sticky;
-  z-index: 3;
-  top: 6px;
-  display: grid;
-  justify-items: center;
-  align-self: start;
-  justify-self: center;
-  gap: 5px;
-  width: 60px;
-  color: var(--on-quiet);
-  font-weight: 500;
-  font-size: 12.5px;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-.new-step:hover {
-  color: #fff;
-}
-.new-step:disabled {
-  color: var(--on-quiet);
-  opacity: 0.35;
-}
-
-.route-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 18px;
-  padding: 6px 26px 12px;
-}
-.route-bar nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.route-bar nav > :not(.picker) {
-  padding: 7px 14px 8px;
-  background: #1d1d1d;
-  border-radius: 10px;
-  font: 600 15px / 22px var(--sans);
-  outline-offset: -4px;
-}
-.route-bar nav > :not(.picker):hover {
-  background: #303030;
-}
-.route-bar nav > [aria-current="true"],
-.route-bar nav > [aria-current="true"]:hover {
-  background: var(--on);
-  color: var(--ink);
-}
-.route-bar .picker:where(:hover, [aria-expanded="true"]) {
-  background: #303030;
-}
-.route-bar p {
-  color: var(--on-quiet);
-  font-size: 14px;
-}
-.route-bar b {
-  color: var(--on);
-  font-weight: 600;
-}
-.refusal {
-  position: relative;
-  z-index: 7;
-  height: 0;
-  pointer-events: none;
-}
-.refusal p {
-  position: absolute;
-  top: -4px;
-  left: 50%;
-  width: max-content;
-  max-width: min(560px, calc(100% - 36px));
-  padding: 10px 18px 11px;
-  background: var(--on);
-  border-radius: 12px;
-  color: var(--ink);
-  font-weight: 500;
-  transform: translateX(-50%);
-  animation: open-down-middle 0.16s cubic-bezier(0.16, 1, 0.3, 1);
-}
-@keyframes open-down-middle {
-  from {
-    transform: translate(-50%, -8px);
-  }
-}
-
-.block + .block {
-  margin-top: 40px;
-}
-.block .perch {
-  position: static;
-  height: var(--perch);
-}
-.block-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 56px;
-  padding: 8px 14px;
-  background: var(--on);
-  border-radius: 10px;
-  color: var(--ink);
-  isolation: isolate;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-.block-card strong {
-  display: -webkit-box;
-  overflow: hidden;
-  font-weight: 600;
-  line-height: 19px;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.block-card small {
-  margin-top: 3px;
-  line-height: 1.3;
-}
-.block:hover .block-card {
-  background: #fff;
-}
-.block.selected .block-card {
-  background: #8a8a86;
-}
-.block.selected .block-card::before {
-  position: absolute;
-  z-index: -1;
-  inset: 4px;
-  background: var(--on);
-  border-radius: 6px;
-  content: "";
-}
-.setup .pal {
-  cursor: grab;
-  touch-action: none;
-}
-/* The mascot is the button, and it covers its card too. */
-.setup .block .pal {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  width: auto;
-  height: auto;
-  border-radius: 10px;
-}
-.block .pal .mascot {
-  display: flex;
-  align-items: flex-end;
-  top: 0;
-  bottom: auto;
-  left: 10px;
-  height: var(--perch);
-  transform: none;
-}
-.drawing .block:not(.open, .over, .wrong) .block-card {
-  background: #232323;
-  color: var(--on-quiet);
-}
-.drawing .block.open .block-card {
-  background: #5c5c5a;
-  color: var(--on);
-}
-.drawing .block.over .block-card {
-  background: #fff;
-  color: var(--ink);
-}
-.setup .block.wrong .block-card {
-  background: var(--on);
-  color: var(--on);
-}
-.setup .block.wrong .block-card::before {
-  position: absolute;
-  z-index: -1;
-  inset: 4px;
-  background: #232323;
-  border-radius: 6px;
-  content: "";
-}
-.block-card > svg {
-  position: absolute;
-  top: 9px;
-  right: 10px;
-  background: #232323;
-  box-shadow: 0 0 0 3px #232323;
-}
-
-.port {
-  position: absolute;
-  z-index: 2;
-  top: calc(var(--perch) + 20px);
-  right: -8px;
-  width: 16px;
-  height: 16px;
-  background: var(--on);
-  box-shadow: 0 0 0 3px var(--board);
-  cursor: crosshair;
-  touch-action: none;
-  transition: transform 0.15s;
-}
-.port::before {
-  position: absolute;
-  inset: 4px;
-  background: var(--board);
-  content: "";
-}
-.port::after {
-  position: absolute;
-  inset: -7px;
-  content: "";
-}
-.port.back {
-  top: auto;
-  right: 20px;
-  bottom: -8px;
-  background: var(--on-quiet);
-}
-.port:hover {
-  transform: scale(1.3);
-}
-.port:hover::before {
-  background: var(--on);
-}
-
-.wires {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-.wire {
-  --wire: var(--on);
-  animation: wire-in 0.25s ease-out;
-}
-.wire.back {
-  --wire: var(--on-quiet);
-}
-@keyframes wire-in {
-  from {
-    opacity: 0;
-  }
-}
-.wire path {
-  fill: none;
-  shape-rendering: crispEdges;
-}
-.wire-line,
-.wire-cross {
-  stroke: var(--wire);
-  stroke-width: 3px;
-}
-.wire .wire-tip {
-  fill: var(--wire);
-}
-.back .wire-line {
-  stroke-dasharray: 9 7;
-}
-.wire-around {
-  stroke: none;
-  stroke-width: 11px;
-}
-.wire:hover .wire-around {
-  stroke: #3a3a3a;
-}
-.wire.selected {
-  --wire: #fff;
-}
-.wire.selected .wire-around {
-  stroke: #6b6b67;
-}
-.wire-hit {
-  stroke: transparent;
-  stroke-width: 16px;
-  pointer-events: stroke;
-  cursor: pointer;
-}
-.wire.pulled {
-  animation: none;
-}
-.wire.refused {
-  --wire: #8a8a86;
-}
-.refused .wire-line {
-  stroke-dasharray: 3 6;
-}
-.wire.selected.back .wire-line {
-  animation: wire-runs 0.5s linear infinite;
-}
-@keyframes wire-runs {
-  to {
-    stroke-dashoffset: -16px;
-  }
-}
-.wire .wire-cross {
-  stroke: var(--on);
-  stroke-width: 4px;
-}
-.wire-marks :where(button) {
-  position: absolute;
-  min-width: 16px;
-  height: 24px;
-  padding: 0 3px;
-  color: var(--on-quiet);
-  font: 600 13px / 24px var(--sans);
-  transform: translate(-50%, -50%);
-  outline-color: var(--on);
-}
-.wire-marks :where(button:not(:empty)) {
-  background: var(--board);
-}
-.wire-marks :where(button:hover, [aria-pressed="true"]) {
-  color: #fff;
-}
-.asks-first {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  background: var(--on);
-  color: var(--ink);
-}
-.drawing .wire-marks {
-  pointer-events: none;
-}
-
-.setup .pal.held {
-  z-index: 9;
-}
-.setup .floor:has(.held),
-.setup .slot:has(.held) {
-  z-index: 6;
-}
-.dragging,
-.dragging * {
-  cursor: grabbing;
-}
-.drawing,
-.drawing * {
-  cursor: crosshair;
-}
 .tick {
   display: grid;
   grid-template-columns: 13px minmax(0, 1fr);
@@ -456,21 +45,6 @@
   background-color: var(--ink);
   background-image: linear-gradient(var(--paper) 0 0);
   background-position: 100%;
-}
-.hire {
-  position: relative;
-  display: grid;
-  place-items: end center;
-  width: 34px;
-  height: 34px;
-  color: var(--on);
-  pointer-events: auto;
-}
-.hire svg {
-  color: var(--on-quiet);
-}
-.hire:hover svg {
-  color: var(--on);
 }
 .amount {
   display: flex;
@@ -781,6 +355,9 @@
 .setup-side .short {
   min-height: 62px;
 }
+.setup-side .field > small {
+  display: block;
+}
 .setup-side .field textarea + small {
   display: block;
   margin-top: 6px;
@@ -792,80 +369,98 @@
 .setup-side .shared b {
   font-weight: 600;
 }
+.setup-side p.remove {
+  margin-top: 26px;
+}
 .setup-side .for-all {
   margin-top: 34px;
 }
-.ways li {
-  display: flex;
-  align-items: center;
-  gap: 4px 12px;
-  min-height: 36px;
-}
-.ways li > :first-child {
-  flex: 1;
-  min-width: 0;
-}
-.ways .tick {
-  flex: none;
-}
-.ways .amount b {
-  min-width: 28px;
-}
-.ways .picker {
-  margin-top: 6px;
-}
-.ways .drop {
+.rows li {
   display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+  grid-template-columns: auto 14px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 0 6px;
+  padding: 7px 0 8px;
 }
-.ways .drop:hover {
+.rows li + li {
+  border-top: 1px solid var(--soft-hover);
+}
+.rows li.start {
+  grid-template-columns: minmax(0, 1fr) 28px;
+}
+.setup-side .rows li > small {
+  grid-column: 3 / 5;
+  padding: 3px 10px 0;
+}
+.setup-side .rows li.start > small {
+  grid-column: 1 / 3;
+}
+.rows .picker {
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 9px;
+}
+.rows li > .picker {
+  justify-self: start;
+}
+.row-arrow {
+  color: var(--quiet);
+}
+/* The names matter more here, and a long one gets a second line. */
+.rows li > .picker > span {
+  white-space: normal;
+}
+.rows li > .picker > .picker-arrow {
+  display: none;
+}
+.rows .picker > .mascot {
+  margin: -4px 0 0 -4px;
+}
+.rows .drop:hover {
   background: var(--soft-hover);
   color: var(--ink);
 }
-.why-not {
-  display: block;
-  margin-top: 8px;
-  font-size: 14px;
+.rows ul + .picker {
+  margin-top: 4px;
 }
-.setup-side .shut li {
-  display: block;
-  min-height: 0;
-  margin-top: 6px;
-  font-size: 14px;
+.row-done {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
 }
-.setup-side .shut b {
-  color: var(--ink);
-  font-weight: 600;
+.drop svg,
+.row-done svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.menu .row-done {
+  grid-row: 1 / 3;
+  align-self: center;
+  justify-self: center;
+}
+.menu .with-icon > :is(b, small) {
+  grid-column: 2;
+}
+.menu .with-icon > b:last-child {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.hints {
+  margin-top: 10px;
+}
+.setup-side .hints .field {
+  margin-top: 10px;
 }
 
-@container (max-width: 960px) {
-  .setup .stage {
-    --gap: 44px;
-    --least: 111px;
-  }
-  .route-bar {
-    padding: 4px 18px 10px;
-  }
-  .block-card {
-    padding: 8px 11px;
-  }
-  .block-card strong {
-    font-size: 14px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .wire,
-  .wire.selected.back .wire-line,
-  .refusal p {
-    animation: none;
-  }
-  .switch,
-  .port,
-  .block-card {
+  .switch {
     transition: none;
   }
 }

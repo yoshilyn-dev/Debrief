@@ -18,7 +18,7 @@ import { listProblems } from '~shared/routes/listProblems';
 import { listUsable } from '~shared/routes/listUsable';
 import { readBlockId } from '~shared/routes/readBlockId';
 import { toBlockId } from '~shared/routes/toBlockId';
-import { DONE, START } from '~shared/steps';
+import { DONE, START, YOU } from '~shared/steps';
 
 export const OUT_OF_TOKENS = 'It used all the tokens you allow for one ticket.';
 
@@ -203,13 +203,14 @@ export const addRequest = (
 ): Work => {
   const usable = listUsable(flow);
   const asked = flow.routes.find(({ id }) => id === wanted);
-  if (wanted && !asked) throw new Error('That route is not in Setup any more.');
+  if (wanted && !asked)
+    throw new Error('That workflow is not in Setup any more.');
   const route = asked ?? usable[0] ?? flow.routes[0];
   const problem = route
     ? listProblems(route, flow.steps)[0]
-    : 'There is no route for tickets yet.';
+    : 'There is no workflow for tickets yet.';
   if (!route || problem) {
-    throw new Error(`${problem} Finish the route in Setup first.`);
+    throw new Error(`${problem} Finish the workflow in Setup first.`);
   }
   const starts = listFrom(flow, route, START);
   const { step, agent } = readBlockId(starts[0]?.to ?? '');
@@ -219,7 +220,7 @@ export const addRequest = (
         from === START && to === toBlockId({ step, agent: name })
     );
   if (who && !canStart(who)) {
-    throw new Error(`${nameAgent(who)} does not start on this route any more.`);
+    throw new Error(`${nameAgent(who)} does not start this workflow any more.`);
   }
   const isOpen =
     !wanted &&
@@ -274,6 +275,48 @@ const sendBackFrom = (
   if (!again) return goTo({ ...judged, ...back }, wire.to);
   const problem = `“${again.text}” failed twice in a row. ${message}`;
   return { ...yours, ...back, need: 'limit', problem, next };
+};
+
+/** Null without a row to an agent: then it comes to you, as it always did. */
+const takeDetour = (
+  flow: Rules,
+  ticket: SavedTicket,
+  when: 'stuck' | 'changed',
+  message: string
+): { next: SavedTicket; text: string | null } | null => {
+  const at = toBlockId({ step: ticket.step, agent: ticket.agent ?? '' });
+  const route = findRoute(flow, ticket.route);
+  const wire = route?.wires.find(
+    (one) => one.from === at && one.when === when && one.to !== YOU
+  );
+  if (!route || !wire) return null;
+  const { to, most } = wire;
+  const name = nameAgent(ticket.agent ?? '');
+  const isStuck = when === 'stuck';
+  const what = isStuck ? 'was stuck' : 'was sent back and changed nothing';
+  const key = `${at} > ${to} > ${when}`;
+  const count = ticket.sent[key] ?? 0;
+  const told = {
+    ...ticket,
+    route: route.id,
+    note: `${name} ${what}: ${message}`,
+    home: isStuck ? ticket.home : at,
+  };
+  if (count >= most) {
+    const times = most === 1 ? 'once' : `${most} times`;
+    const problem = `${name} ${what}. Its row for that was used ${times} already, and that is your limit. ${name} says: ${message}`;
+    const next = { ...told, state: 'yours', need: 'limit', problem } as const;
+    return { next: { ...next, next: to }, text: null };
+  }
+  const isAgain = to === at;
+  const sent = { ...ticket.sent, [key]: count + 1 };
+  // Your yes to a commit was for this agent, so only its own retry keeps it.
+  const next = goTo({ ...told, sent }, to, isAgain && ticket.isAllowed);
+  const then = isAgain
+    ? 'it tries again'
+    : `${nameAgent(readBlockId(to).agent ?? '')} takes over`;
+  const short = isStuck ? 'was stuck' : 'changed nothing';
+  return { next, text: `${name} ${short}, so ${then}.` };
 };
 
 const toOpen = (checks: string[]) =>
@@ -331,9 +374,20 @@ export const takeResult = (
     const next = sendBackFrom(flow, ticket, result.value);
     return end(next, [say(nameNext(next), result.value.message)]);
   }
+  const isBuild = result.job === 'build';
+  const isSame = isBuild && ticket.isBack && isUnchanged;
+  if ('done' in result.value && (!result.value.done || isSame)) {
+    const { done, message } = result.value;
+    const when = done ? 'changed' : 'stuck';
+    const detour = takeDetour(flow, ticket, when, message);
+    if (detour) {
+      const { next, text } = detour;
+      return end(next, [text ? say(null, text) : say('you', message)]);
+    }
+  }
   const first = choose();
   if (!first) {
-    const problem = 'No wire leads on from here any more. Draw one in Setup.';
+    const problem = 'Nothing leads on from here any more. Add a row in Setup.';
     const stopped = stop('stuck', problem);
     const said = [say('you', problem)];
     if (result.job !== 'spec') return end(stopped, said);
@@ -424,7 +478,6 @@ export const takeResult = (
   if (!result.value.done) {
     return end(stop('stuck', message), [say('you', message)]);
   }
-  const isBuild = result.job === 'build';
   const home = isBuild ? toBlockId({ step: ticket.step, agent: from }) : null;
   const note = `${nameAgent(from)} says: ${message}`;
   const done = {
@@ -434,7 +487,7 @@ export const takeResult = (
     isBack: isBuild ? false : ticket.isBack,
   };
   const way = choose(key) ?? first;
-  if (isBuild && ticket.isBack && isUnchanged) {
+  if (isSame) {
     const problem = `Nothing changed since it was sent back. ${note}`;
     const next = { ...stop('limit', problem, way.to), note, home: done.home };
     return end(next, [say('you', message)]);
@@ -656,7 +709,7 @@ export const moveOn = (flow: Rules, work: Work, copies: boolean): Work =>
         settle(change(before, next), request, copies);
       if (!there.length) {
         const problem =
-          'Nobody on its route can build it. Put somebody there in Setup, then try again.';
+          'Nobody in its workflow can build it. Put somebody there in Setup, then try again.';
         return put({ ...yours, need: 'stuck', problem });
       }
       if (findKind(flow.steps, step) === 'commit' && !ticket.isAllowed) {

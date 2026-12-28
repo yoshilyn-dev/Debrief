@@ -1,5 +1,5 @@
-import type { RouteSchema, StepSchema } from '../board';
-import { DONE, START } from '../steps';
+import type { RouteSchema, StepSchema, WireSchema } from '../board';
+import { DONE, START, YOU } from '../steps';
 
 import { checkWire } from './checkWire';
 import { listReach } from './listReach';
@@ -11,15 +11,17 @@ export const listProblems = (
   { blocks, wires }: Pick<RouteSchema, 'blocks' | 'wires'>,
   steps: StepSchema[]
 ): string[] => {
-  if (!blocks.length) return ['Nobody works on this route yet.'];
+  if (!blocks.length) return ['Nobody works on this workflow yet.'];
   const forward = wires.filter(({ when }) => when === 'done');
   if (!forward.some(({ from }) => from === START)) {
     return ['Choose who new tickets go to.'];
   }
   const ids = blocks.map(toBlockId);
   const known = new Set([START, DONE, ...ids]);
-  if (wires.some(({ from, to }) => !known.has(from) || !known.has(to))) {
-    return ['A wire leads to somebody who is not on this route.'];
+  const isLost = ({ from, to }: WireSchema) =>
+    !known.has(from) || !(known.has(to) || to === YOU);
+  if (wires.some(isLost)) {
+    return ['A row leads to somebody who is not in this workflow.'];
   }
   const wrong = wires
     .map((wire) => {

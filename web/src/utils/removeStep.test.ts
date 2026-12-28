@@ -19,10 +19,12 @@ it('takes everybody on it off all routes, and wires up who is left', () => {
       moveBlock(now, { agent, from: null, to }, steps),
     draftRoute('empty', { steps, routes: [] })
   );
-  const flow = { steps, routes: [route, { ...route, id: 'b' }] } as FlowSchema;
+  const shown = { ...route, steps: ['spec', 'doing', 'review'] };
+  const flow = { steps, routes: [shown, { ...shown, id: 'b' }] } as FlowSchema;
   const next = removeStep(flow, 'doing');
   expect(next.steps.map(({ id }) => id)).toEqual(['spec', 'todo', 'review']);
   for (const one of next.routes) {
+    expect(one.steps).toEqual(['spec', 'review']);
     expect(one.blocks.map(({ agent }) => agent)).toEqual([
       ...['translator', 'reviewer'],
     ]);

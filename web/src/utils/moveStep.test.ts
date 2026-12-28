@@ -15,3 +15,10 @@ it('stays where it is at the ends', () => {
   expect(moveStep(USUAL_STEPS, 'spec', -1)).toBe(USUAL_STEPS);
   expect(moveStep(USUAL_STEPS, 'review', 1)).toBe(USUAL_STEPS);
 });
+it('goes past steps that you do not see', () => {
+  const shown = USUAL_STEPS.filter(({ id }) => id === 'spec' || id === 'doing');
+  const list = (id: string, by: -1 | 1) =>
+    moveStep(USUAL_STEPS, id, by, shown).map((step) => step.id);
+  expect(list('spec', 1)).toEqual(['todo', 'doing', 'spec', 'review']);
+  expect(list('doing', -1)).toEqual(['doing', 'spec', 'todo', 'review']);
+});

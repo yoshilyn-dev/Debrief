@@ -27,7 +27,7 @@ type Order = Omit<RequestPayload<'startSwarm'>, 'project' | 'agents'>;
 type Copies = Pick<ReturnType<typeof createCopies>, 'open' | 'listChanges'>;
 
 const NOBODY =
-  'Nobody on its route can choose the best one. Put somebody on a review step in Setup, then try again.';
+  'Nobody in its workflow can choose the best one. Put somebody on a review step in Setup, then try again.';
 
 /** In the order of the columns. */
 const listBlocks = (
@@ -67,17 +67,19 @@ export const planSwarm = (
     listBlocks(flow, route, 'build').length > 0 &&
     listBlocks(flow, route, 'check').length > 0;
   const named = flow.routes.find(({ id }) => id === wanted);
-  if (wanted && !named) throw new Error('That route is not in Setup any more.');
+  if (wanted && !named)
+    throw new Error('That workflow is not in Setup any more.');
   const problem = named && listProblems(named, flow.steps)[0];
-  if (problem) throw new Error(`${problem} Finish the route in Setup first.`);
+  if (problem)
+    throw new Error(`${problem} Finish the workflow in Setup first.`);
   const route = named ?? listUsable(flow).find(isFit);
   if (!route || !isFit(route)) {
     const why =
-      'A swarm needs a route with somebody who builds and somebody who reviews.';
+      'A swarm needs a workflow with somebody who builds and somebody who reviews.';
     throw new Error(why);
   }
   if (named && who && !named.blocks.some(({ agent }) => agent === who)) {
-    throw new Error(`${nameAgent(who)} is not on this route any more.`);
+    throw new Error(`${nameAgent(who)} is not in this workflow any more.`);
   }
   // Whoever writes the spec can start a ticket, but not a swarm.
   const builders = listBlocks(flow, route, 'build');

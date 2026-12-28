@@ -10,8 +10,12 @@ export const agentNameSchema = z
 export const slugSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/);
 const nameSchema = z.string().trim().min(1).max(30);
 
+/** Keeps keys it does not know, such as a newer version's. Types leave them out. */
+const keepUnknown = <T extends z.ZodRawShape>(shape: T) =>
+  z.looseObject(shape) as unknown as z.ZodObject<T>;
+
 /** A column of the board. Its kind says what an agent does there. */
-const stepSchema = z.object({
+const stepSchema = keepUnknown({
   id: slugSchema.refine((id) => id !== START && id !== DONE),
   name: nameSchema,
   kind: z.enum(KINDS),
@@ -21,27 +25,32 @@ const stepSchema = z.object({
 export type StepSchema = z.infer<typeof stepSchema>;
 export type KindSchema = StepSchema['kind'];
 
-const blockSchema = z.object({ step: slugSchema, agent: agentNameSchema });
+const blockSchema = keepUnknown({ step: slugSchema, agent: agentNameSchema });
 export type BlockSchema = z.infer<typeof blockSchema>;
 
-/** `from` and `to` are block ids (see `toBlockId`), `start` or `done`. */
-const wireSchema = z.object({
+/** `from` and `to` are block ids (see `toBlockId`), `start`, `done` or `you`. */
+const wireSchema = keepUnknown({
   from: z.string().max(110),
   to: z.string().max(110),
-  /** `failed` sends work back, and only a check can do that. */
-  when: z.enum(['done', 'failed']),
+  /**
+   * `failed` sends work back, and only a check can do that. `changed`: it was
+   * sent back, and the builder changed nothing.
+   */
+  when: z.enum(['done', 'failed', 'stuck', 'changed']),
   ask: z.boolean(),
-  /** How often a ticket may be sent back along this wire. */
+  /** How often a ticket may go along this wire, unless it is a `done` one. */
   most: z.number().int().min(1).max(9),
   /** Tells an agent with more than one way on when to go this way. */
   hint: z.string().max(200).default(''),
 });
 export type WireSchema = z.infer<typeof wireSchema>;
 
-const routeSchema = z.object({
+const routeSchema = keepUnknown({
   id: slugSchema,
   name: nameSchema,
   about: z.string().max(200),
+  /** The ids of the steps it shows. A step that a block uses always shows. */
+  steps: z.array(slugSchema).max(12).optional(),
   blocks: z.array(blockSchema).max(40),
   wires: z.array(wireSchema).max(500),
 });
@@ -66,7 +75,7 @@ export type AgentSchema = AgentFormSchema & {
   path: string;
 };
 
-export const flowSchema = z.object({
+export const flowSchema = keepUnknown({
   steps: z.array(stepSchema).min(1).max(12),
   routes: z.array(routeSchema).max(12),
   mascots: z.record(z.string().max(60), z.string().max(40)),

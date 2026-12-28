@@ -101,6 +101,23 @@
 .picker-menu .active {
   background: var(--menu-active);
 }
+.picker-title {
+  padding: 8px 14px 4px;
+  color: var(--on-quiet);
+  font-weight: 500;
+  font-size: 13px;
+}
+.menu [aria-disabled="true"] {
+  cursor: default;
+}
+.menu [aria-disabled="true"] b {
+  color: var(--on-quiet);
+  font-weight: 500;
+}
+/* It says why, so all of it has to be there. */
+.menu [aria-disabled="true"] small {
+  white-space: normal;
+}
 .picker-menu [aria-selected="true"],
 .menu [role="option"]:active {
   background: var(--on);
@@ -109,6 +126,13 @@
 .picker-menu [aria-selected="true"] small,
 .menu [role="option"]:active small {
   color: var(--body);
+}
+.menu [role="option"][aria-disabled="true"]:active:not([aria-selected="true"]) {
+  background: none;
+  color: inherit;
+}
+.menu [role="option"][aria-disabled="true"]:active small {
+  color: var(--on-quiet);
 }
 .picker-footer {
   display: flex;

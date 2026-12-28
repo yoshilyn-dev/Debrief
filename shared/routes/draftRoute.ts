@@ -4,6 +4,7 @@ import { toSlug } from '../toSlug';
 import { addBlock } from './addBlock';
 import { findKind } from './findKind';
 import { removeBlock } from './removeBlock';
+import { fillRouteSteps, listRouteSteps } from './routeSteps';
 import { toBlockId } from './toBlockId';
 
 const DRAFTS = {
@@ -24,16 +25,23 @@ export const draftRoute = (
     routes.map((route) => route.id)
   );
   const [first] = routes;
-  const empty: RouteSchema = { id, name, about, blocks: [], wires: [] };
+  const empty: RouteSchema = {
+    ...{ id, name, about },
+    steps: [],
+    blocks: [],
+    wires: [],
+  };
   if (!first || draft === 'empty') return empty;
-  if (draft === 'feature') return { ...first, id, name, about };
+  if (draft === 'feature') {
+    return { ...fillRouteSteps(first, steps), id, name, about };
+  }
   const isKind = (kinds: string[], step: string) =>
     kinds.includes(findKind(steps, step) ?? '');
   if (draft === 'question') {
     const one =
       first.blocks.find(({ step }) => isKind(['spec', 'task'], step)) ??
       first.blocks[0];
-    return one ? addBlock(empty, one, steps) : empty;
+    return one ? addBlock({ ...empty, steps: [one.step] }, one, steps) : empty;
   }
   return first.blocks
     .filter(({ step }) => isKind(['spec', 'split'], step))
@@ -42,6 +50,9 @@ export const draftRoute = (
       {
         ...first,
         ...{ id, name, about },
+        steps: listRouteSteps(first, steps)
+          .filter(({ kind }) => kind !== 'spec' && kind !== 'split')
+          .map((step) => step.id),
       }
     );
 };

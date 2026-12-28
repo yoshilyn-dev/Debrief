@@ -21,3 +21,22 @@ it('starts from the people of your first route', () => {
   expect(draft('question').blocks.map(toBlockId)).toEqual(['spec/ann']);
   expect(draft('empty')).toMatchObject({ blocks: [], wires: [] });
 });
+
+it('shows the steps that go with it', () => {
+  const ship = { id: 'ship', name: 'Ship', kind: 'commit', share: 'split' };
+  const all = [...steps, ship] as typeof steps;
+  const list = (listed: string[] | undefined) =>
+    (['feature', 'quick', 'question', 'empty'] as const).map((kind) => {
+      const routes = [{ ...team, steps: listed }];
+      return draftRoute(kind, { steps: all, routes }).steps;
+    });
+  const used = ['spec', 'todo', 'doing', 'review'];
+  expect(list([...used, 'ship'])).toEqual([
+    [...used, 'ship'],
+    ['doing', 'review', 'ship'],
+    ['spec'],
+    [],
+  ]);
+  expect(list(undefined)).toEqual([used, ['doing', 'review'], ['spec'], []]);
+  expect(draftRoute('feature', { steps, routes: [] }).steps).toEqual([]);
+});

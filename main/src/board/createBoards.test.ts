@@ -21,9 +21,14 @@ import { newTicket } from './flow';
 import { listNews, type WholeBoard } from './listNews';
 import { readTickets } from './readTickets';
 import { type SavedTicket, savedBoardSchema } from './savedBoard';
-import { wireUp } from './upgradeFlow';
+import { upgradeFlow, wireUp } from './upgradeFlow';
 
-import type { BoardSchema, FileChangeSchema, FlowSchema } from '~shared/board';
+import {
+  type BoardSchema,
+  type FileChangeSchema,
+  type FlowSchema,
+  flowSchema,
+} from '~shared/board';
 import { draftRoute } from '~shared/routes/draftRoute';
 import { USUAL_STEPS } from '~shared/steps';
 
@@ -876,7 +881,7 @@ describe('createBoards', () => {
     translator.hand(SPEC);
     await settled(['1 spec stuck']);
     await expect(boards.create({ project, text: 'x' })).rejects.toThrow(
-      'Nobody works on this route'
+      'Nobody works on this workflow'
     );
     expect(copies.reserve).toHaveBeenCalledTimes(1);
   });
@@ -930,6 +935,64 @@ describe('createBoards', () => {
       { signal }
     );
   };
+
+  it('follows a Stuck row only when the agent says it is stuck', async () => {
+    const { routes } = wireTeam('backend');
+    const [route] = routes;
+    if (!route) throw new Error('no route');
+    const row = {
+      ...{ from: 'doing/backend', to: 'doing/backend', when: 'stuck' as const },
+      ...{ ask: false, most: 3, hint: '' },
+    };
+    flow = {
+      ...flow,
+      routes: [{ ...route, wires: [...route.wires, row] }],
+    };
+    await boards.create({ project, text: 'One' });
+    const failed = { type: 'result', subtype: 'error', errors: ['Crash'] };
+    (await at('backend')).send(failed);
+    await settled(['1 doing stuck']);
+    await boards.retry({ project, ticket: 1 });
+    (await at('backend', 1)).send({ ...failed, subtype: 'error_max_turns' });
+    await settled(['1 doing limit']);
+    await boards.retry({ project, ticket: 1 });
+    await at('backend', 2);
+    await boards.stop({ project, ticket: 1 });
+    await settled(['1 doing stuck']);
+    await boards.retry({ project, ticket: 1 });
+    const cut = await at('backend', 3);
+    const rate_limit_info = {
+      ...{ status: 'rejected', rateLimitType: 'five_hour' },
+      resetsAt: Date.now() / 1000 + 3600,
+    };
+    cut.send({ type: 'rate_limit_event', rate_limit_info });
+    cut.send(failed);
+    await settled(['1 doing waiting']);
+    expect((await say()).join()).not.toContain('tries again');
+    expect(fake.sessions).toHaveLength(4);
+  });
+
+  it('tells the next agent what the last one was stuck on', async () => {
+    const [route] = flow.routes;
+    if (!route) throw new Error('no route');
+    const row = {
+      ...{ from: 'doing/backend', to: 'doing/frontend' },
+      ...{ when: 'stuck' as const, ask: false, most: 3, hint: '' },
+    };
+    flow = {
+      ...flow,
+      routes: [{ ...route, wires: [...route.wires, row] }],
+    };
+    const [backend, frontend] = await startBuilding();
+    backend.hand({ done: false, message: 'I have no key.' });
+    const next = await at('frontend', 1);
+    await until(() => next.pushed.length);
+    expect(next.pushed[0]).toContain('Backend was stuck: I have no key.');
+    expect(frontend.isClosed).toBe(false);
+    expect((await say()).at(-1)).toBe(
+      'backend > null: Backend was stuck, so Frontend takes over.'
+    );
+  });
 
   it('stops when work comes back unchanged', async () => {
     flow = { ...flow, ...wireTeam('backend', 'reviewer') };
@@ -1030,6 +1093,49 @@ describe('createBoards', () => {
     translator.hand({ ...SPEC, next: 'quick-fix: doing/frontend' });
     await at('frontend');
     expect((await readTickets(boards, project))[0]?.route).toBe('quick-fix');
+  });
+
+  const toBare = (whole: FlowSchema): FlowSchema => ({
+    ...whole,
+    routes: whole.routes.map(({ steps: _, ...route }) => route),
+  });
+  const upgrade = (whole: FlowSchema) =>
+    flowSchema.parse(upgradeFlow(toBare(whole)));
+  it.each([
+    ['without steps', toBare],
+    ['with steps from an upgrade', upgrade],
+  ])('takes tickets the same way on routes %s', async (_, change) => {
+    const quick = draftRoute('quick', flow);
+    flow = change({ ...flow, routes: [...flow.routes, quick] });
+    expect(flow.routes.map(({ steps }) => steps)).toEqual(
+      change === toBare
+        ? [undefined, undefined]
+        : [
+            ['spec', 'todo', 'doing', 'review'],
+            ['doing', 'review'],
+          ]
+    );
+    const expectAt = async (ticket: number, step: string, agent: string) => {
+      const session = await until(() =>
+        fake.sessions.find((each) => each.name === agent && !each.isClosed)
+      );
+      const all = await readTickets(boards, project);
+      const now = all.find(({ id }) => id === ticket);
+      expect(now).toMatchObject({ step, agent });
+      return session;
+    };
+    await boards.create({ project, text: 'New', route: 'feature' });
+    (await expectAt(1, 'spec', 'translator')).hand(SPEC);
+    const split = { ...SPLIT, tickets: [part('backend')] };
+    (await expectAt(1, 'todo', 'project-manager')).hand(split);
+    (await expectAt(1, 'doing', 'backend')).hand(BUILT);
+    (await expectAt(1, 'review', 'reviewer')).hand(GOOD);
+    await settled(['1 review merge']);
+
+    await boards.create({ project, text: 'Fix', route: 'quick-fix' });
+    (await expectAt(2, 'doing', 'backend')).hand(BUILT);
+    (await expectAt(2, 'review', 'reviewer')).hand(GOOD);
+    await settled(['1 review merge', '2 review merge']);
   });
 
   it('lets only the commit step commit, in your own folder', async () => {

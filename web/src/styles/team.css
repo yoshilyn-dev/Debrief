@@ -1,0 +1,578 @@
+.route-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 4px 26px 12px;
+}
+.route-bar h2 {
+  font-size: 20px;
+}
+.route-bar > p {
+  margin-left: auto;
+  color: var(--on-quiet);
+  font-size: 14px;
+}
+.route-bar b {
+  color: var(--on);
+  font-weight: 600;
+}
+.setup .picker {
+  border-radius: 9px;
+}
+.setup .picker:where(:hover, [aria-expanded="true"]) {
+  background: #303030;
+  color: var(--on);
+}
+.setup .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.setup :where(.tabs) > button {
+  max-width: 100%;
+  padding: 6px 13px;
+  overflow: hidden;
+  border-radius: 9px;
+  color: var(--on-quiet);
+  font-weight: 600;
+  font-size: 14.5px;
+  line-height: 21px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  outline-offset: -3px;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.setup :where(.tabs) > button:where(:hover) {
+  background: #232323;
+  color: var(--on);
+}
+.setup :where(.tabs) > [aria-current="true"] {
+  background: var(--on);
+  color: var(--ink);
+}
+.setup :where(.tabs) > .picker {
+  color: var(--on);
+}
+/* Over the page, so nothing moves when it comes and goes. */
+.setup-said {
+  position: relative;
+  z-index: 7;
+  height: 0;
+  pointer-events: none;
+}
+.setup-said p {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: max-content;
+  max-width: min(560px, calc(100% - 36px));
+  padding: 10px 18px 11px;
+  background: var(--on);
+  border-radius: 12px;
+  color: var(--ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  transform: translateX(-50%);
+  animation: open-down-middle 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes open-down-middle {
+  from {
+    transform: translate(-50%, -8px);
+  }
+}
+
+.team {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.team-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 26px 18px;
+  overflow: hidden auto;
+}
+.team-scroll,
+.team-steps,
+.shelf ul {
+  scrollbar-color: #3a3a3a transparent;
+  scrollbar-width: thin;
+}
+.team-steps {
+  display: flex;
+  align-items: stretch;
+  /* Room for the rings around a column. */
+  margin: 0 -4px;
+  padding: 4px;
+  overflow-x: auto;
+  scroll-padding: 0 40px;
+}
+.team-step {
+  display: flex;
+  flex: 1 0 190px;
+  flex-direction: column;
+  width: 190px;
+  min-height: 210px;
+  padding: 10px 12px 12px;
+  background: #141414;
+  border-radius: 14px;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+.team-end {
+  flex: 1 0 140px;
+  gap: 4px;
+  width: 140px;
+  padding-top: 15px;
+}
+.team-end p {
+  font-weight: 600;
+}
+.team-end small,
+.bench p {
+  color: var(--on-quiet);
+}
+.team-step h3,
+.bench h3 {
+  color: var(--on-quiet);
+  font-weight: 600;
+  font-size: 15px;
+}
+.team-step.over,
+.bench.over {
+  background: #1d1d1d;
+  box-shadow: 0 0 0 2px var(--on);
+}
+.team-step header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.team-step .name {
+  width: 100%;
+  margin-left: -7px;
+  padding: 4px 7px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--on);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  outline-offset: 0;
+}
+.team-step .name:hover {
+  background: #232323;
+}
+.team-step .name-note {
+  display: none;
+  grid-column: 1 / 3;
+  padding: 3px 0 5px;
+  color: var(--on-quiet);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+.team-step .name:focus + .name-note {
+  display: block;
+}
+.drop {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.team-step .drop {
+  grid-area: 1 / 2;
+  color: var(--on-quiet);
+}
+.team-step .drop:hover {
+  background: #303030;
+  color: var(--on);
+}
+.step-kind {
+  align-self: flex-start;
+  max-width: calc(100% + 14px);
+  margin: 0 -7px 8px;
+  padding: 2px 7px 3px;
+  border-radius: 7px;
+  color: var(--on-quiet);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.step-kind:hover {
+  background: #232323;
+  color: var(--on);
+}
+.step-kind[aria-pressed="true"] {
+  background: var(--on);
+  color: var(--ink);
+}
+.step-hint {
+  margin: auto;
+  padding: 8px;
+  color: var(--on-quiet);
+  font-size: 13.5px;
+  text-align: center;
+}
+.team-crew {
+  display: grid;
+  gap: 8px;
+}
+.step-share {
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--on-quiet);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.step-share b {
+  color: var(--on);
+  font-weight: 600;
+}
+
+.agent-card {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px;
+  background: #232323;
+  border-radius: 11px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  outline-offset: -4px;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    opacity 0.15s,
+    box-shadow 0.15s;
+}
+.agent-card:hover {
+  background: #303030;
+}
+.agent-card b,
+.shelf b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.agent-card small {
+  display: block;
+  overflow: hidden;
+  color: var(--on-quiet);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-card[aria-pressed="true"] {
+  background: var(--on);
+  color: var(--ink);
+}
+.agent-card:where([aria-pressed="true"]) small {
+  color: #55554f;
+}
+.agent-card.held {
+  opacity: 0.35;
+}
+.agent-card.over {
+  box-shadow:
+    0 0 0 2px #141414,
+    0 0 0 5px #fff;
+}
+.agent-card.got {
+  animation: got 0.5s;
+}
+@keyframes got {
+  40% {
+    box-shadow: 0 0 0 4px var(--on-quiet);
+  }
+}
+.ghost {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 290px;
+  min-height: 48px;
+  padding: 8px 12px;
+  background: #3a3a3a;
+  border-radius: 11px;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 45%);
+  color: var(--on);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.ghost b {
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.dragging,
+.dragging * {
+  cursor: grabbing;
+}
+
+.shelf {
+  flex: none;
+  padding: 12px 26px 10px;
+  background: #121212;
+  border-top: 1px solid #2a2a2a;
+}
+.shelf-head {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+.shelf-head .tabs {
+  flex: none;
+}
+.shelf-head p {
+  flex: 1;
+  min-width: 0;
+  color: var(--on-quiet);
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.shelf-head input {
+  flex: 0 1 220px;
+  min-width: 110px;
+  padding: 7px 12px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: #1d1d1d;
+  font-size: 14px;
+  outline-offset: 0;
+}
+.shelf-head input::placeholder {
+  color: var(--on-quiet);
+}
+.shelf-head input::-webkit-search-cancel-button {
+  display: none;
+}
+.shelf ul {
+  display: flex;
+  gap: 8px;
+  margin: 0 -26px;
+  padding: 2px 26px 8px;
+  overflow-x: auto;
+  scroll-padding: 0 26px;
+}
+.shelf li {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  max-width: 290px;
+  min-height: 52px;
+  padding: 7px 8px 7px 12px;
+  background: #232323;
+  border-radius: 11px;
+  cursor: grab;
+  touch-action: pan-x;
+  user-select: none;
+  transition: background-color 0.15s;
+}
+.shelf li:hover {
+  background: #2b2b2b;
+}
+.shelf li small {
+  display: block;
+  color: var(--on-quiet);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+.shelf .picker {
+  flex: none;
+  background: #3a3a3a;
+  font-size: 13px;
+}
+.shelf .picker:where(:hover, [aria-expanded="true"]) {
+  background: var(--on);
+  color: var(--ink);
+}
+.shelf .shelf-new,
+.shelf .shelf-none {
+  padding: 0;
+  background: none;
+  color: var(--on-quiet);
+  cursor: default;
+}
+.shelf-new button {
+  align-self: stretch;
+  padding: 7px 16px;
+  background: #1d1d1d;
+  border-radius: 11px;
+  color: var(--on);
+  font-weight: 600;
+  outline-offset: -3px;
+}
+.shelf-new button:hover {
+  background: #303030;
+}
+.shelf-new span {
+  margin-right: 8px;
+  color: var(--on-quiet);
+}
+.add-step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+}
+.add-step .picker {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: #1d1d1d;
+  border-radius: 50%;
+  color: var(--on-quiet);
+  font-size: 18px;
+  line-height: 1;
+}
+.add-step .picker:where(:enabled:hover, [aria-expanded="true"]) {
+  background: var(--on);
+  color: var(--ink);
+}
+.add-step .picker:disabled {
+  opacity: 0.4;
+}
+.add-step .picker > span {
+  overflow: visible;
+}
+.add-step .picker-arrow {
+  display: none;
+}
+
+.bench {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 74px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #141414;
+  border-radius: 14px;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+.bench .agent-card {
+  width: auto;
+  max-width: 100%;
+  padding-right: 14px;
+}
+.bench .agent-card small {
+  max-width: 150px;
+}
+
+@container (max-width: 960px) {
+  .route-bar {
+    padding: 4px 18px 10px;
+  }
+  .team-scroll {
+    padding: 2px 18px 14px;
+  }
+  .shelf {
+    padding: 10px 18px 6px;
+  }
+  .shelf ul {
+    margin: 0 -18px;
+    padding: 2px 18px 6px;
+    scroll-padding: 0 18px;
+  }
+  .add-step {
+    width: 34px;
+  }
+  .team-step {
+    flex-basis: 178px;
+    width: 178px;
+  }
+}
+@container (max-width: 700px) {
+  .shelf-head {
+    flex-wrap: wrap;
+  }
+  .shelf-head p {
+    flex-basis: 100%;
+    order: 1;
+    font-size: 13px;
+  }
+  .shelf-head input {
+    flex: 1 1 110px;
+  }
+  /* One row that scrolls, so the steps keep their room. */
+  .route-bar .tabs {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    order: 1;
+    margin: 0 -18px;
+    padding: 0 18px;
+    overflow-x: auto;
+    scroll-padding: 0 160px 0 18px;
+    scrollbar-width: none;
+  }
+  .route-bar .tabs > * {
+    flex: none;
+  }
+  .setup :where(.route-bar nav) > .picker {
+    position: sticky;
+    right: -18px;
+    background: var(--board);
+  }
+}
+@media (max-height: 720px) {
+  .team-step {
+    min-height: 170px;
+  }
+  .shelf-head {
+    margin-bottom: 6px;
+  }
+  .shelf-head p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .setup-said p,
+  .agent-card.got {
+    animation: none;
+  }
+  .team-step,
+  .bench,
+  .agent-card,
+  .setup :where(.tabs) > button,
+  .shelf li {
+    transition: none;
+  }
+}

@@ -4,7 +4,6 @@ import { AgentPanel } from './components/AgentPanel/AgentPanel';
 import { General } from './components/General/General';
 import { RoutePart } from './components/RoutePart/RoutePart';
 import { StepPanel } from './components/StepPanel/StepPanel';
-import { WirePanel } from './components/WirePanel/WirePanel';
 import { useAgentDrafts } from './hooks/useAgentDrafts';
 
 import {
@@ -16,7 +15,7 @@ import {
 import { keepSelected, type SetupSelected } from '~/utils/keepSelected';
 import { putRoute } from '~/utils/putRoute';
 import { readAgentForm } from '~/utils/readAgentForm';
-import type { AgentSchema, RouteSchema, WireSchema } from '~shared/board';
+import type { AgentSchema, RouteSchema } from '~shared/board';
 
 type Props = {
   project: string;
@@ -71,15 +70,8 @@ export const SetupSide = ({
   const step =
     selected?.kind === 'step' &&
     flow.steps.find(({ id }) => id === selected.id);
-  const wire =
-    selected?.kind === 'wire' &&
-    route?.wires.find(
-      ({ from, to }) => from === selected.from && to === selected.to
-    );
   const saveRoute = (next: RouteSchema) =>
     saveFlow.mutate(putRoute(flow, next));
-  const selectWire = ({ from, to }: WireSchema) =>
-    onSelect({ kind: 'wire', from, to });
   const selectNothing = () => onSelect(null);
 
   return (
@@ -104,7 +96,6 @@ export const SetupSide = ({
           onForm={(form) => drafts.write(agent, form)}
           onFlow={saveFlow.mutate}
           onRoute={saveRoute}
-          onWire={selectWire}
           onSave={() => save(agent)}
           onUndo={() => {
             drafts.write(agent, null);
@@ -123,20 +114,13 @@ export const SetupSide = ({
           }
           onAllSettings={selectNothing}
         />
-      ) : step ? (
+      ) : step && route ? (
         <StepPanel
           key={step.id}
           flow={flow}
+          route={route}
           step={step}
           onFlow={saveFlow.mutate}
-          onAllSettings={selectNothing}
-        />
-      ) : wire && route ? (
-        <WirePanel
-          key={`${wire.from} ${wire.to}`}
-          route={route}
-          wire={wire}
-          onRoute={saveRoute}
           onAllSettings={selectNothing}
         />
       ) : (
@@ -155,7 +139,6 @@ export const SetupSide = ({
               route={route}
               onFlow={saveFlow.mutate}
               onRoute={saveRoute}
-              onWire={selectWire}
             />
           )}
         </General>

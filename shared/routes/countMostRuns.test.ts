@@ -37,6 +37,13 @@ describe('countMostRuns', () => {
     expect(count(two)).toBe(8);
     expect(count([...two, wire('doing/bob', 'doing/eve')])).toBe(3 + 9 + 6);
   });
+  it('adds the rows for being stuck, unless they lead to you', () => {
+    const stuck = wire('doing/bob', 'doing/bob', 'stuck');
+    const changed = { ...wire('doing/bob', 'review/dan', 'changed'), most: 2 };
+    expect(count([...line, stuck, changed])).toBe(2 + 3 + 2);
+    expect(count([...line, stuck, changed], 4)).toBe(4);
+    expect(count([...line, wire('doing/bob', 'you', 'stuck')])).toBe(2);
+  });
   it('gives the limit itself when the wires go round', () => {
     expect(count([...line, wire('review/dan', 'doing/bob')], 10)).toBe(10);
   });

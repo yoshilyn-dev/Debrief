@@ -1,24 +1,16 @@
 import type { FlowSchema, RouteSchema } from '~shared/board';
+import { listRouteSteps } from '~shared/routes/routeSteps';
 
 export type SetupSelected =
-  | { kind: 'agent'; name: string }
-  | { kind: 'step'; id: string }
-  | { kind: 'wire'; from: string; to: string }
-  | null;
+  { kind: 'agent'; name: string } | { kind: 'step'; id: string } | null;
 
-/** Null when the step or the wire is gone. */
+/** Null when the route does not show the step. */
 export const keepSelected = (
   selected: SetupSelected,
   { steps }: Pick<FlowSchema, 'steps'>,
-  { wires }: Pick<RouteSchema, 'wires'>
+  route: RouteSchema
 ): SetupSelected => {
-  if (selected?.kind === 'step') {
-    return steps.some(({ id }) => id === selected.id) ? selected : null;
-  }
-  if (selected?.kind === 'wire') {
-    const { from, to } = selected;
-    const isThere = wires.some((one) => one.from === from && one.to === to);
-    return isThere ? selected : null;
-  }
-  return selected;
+  if (selected?.kind !== 'step') return selected;
+  const shown = listRouteSteps(route, steps);
+  return shown.some(({ id }) => id === selected.id) ? selected : null;
 };

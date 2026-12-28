@@ -395,7 +395,7 @@ describe('a change in Setup', () => {
     const game = play(only('doing', 'review')).ask('A wish');
     game.change(only('review'));
     expect(game.look()).toEqual(['12 doing stuck']);
-    expect(game.get(12).problem).toContain('Nobody on its route');
+    expect(game.get(12).problem).toContain('Nobody in its workflow');
     game.change(FLOW);
     expect(game.retry(12).start()).toEqual(['backend 12']);
   });
@@ -848,5 +848,237 @@ describe('a team that never agrees', () => {
     game.build(12).build(13);
     expect(game.start()).toEqual([]);
     expect(game.look()).toEqual(['12 review limit', '13 review limit']);
+  });
+});
+
+describe('rows for an agent that cannot go on', () => {
+  const [base] = only('doing', 'review').routes as [RouteSchema];
+  const withRows = (
+    rows: WireSchema[],
+    more: Partial<FlowSchema> = {},
+    route = base
+  ): FlowSchema => ({
+    ...FLOW,
+    routes: [{ ...route, wires: [...route.wires, ...rows] }],
+    ...more,
+  });
+  const from = 'doing/backend';
+  const other = 'doing/frontend';
+  const stuck = (to: string, most = 3) =>
+    wire(from, to, { when: 'stuck', most });
+  const changed = (to: string, most = 3) =>
+    wire(from, to, { when: 'changed', most });
+  const begin = (...rows: WireSchema[]) => {
+    const game = play(withRows(rows)).ask('Fix it');
+    game.start();
+    return game;
+  };
+  const talk = (
+    flow: FlowSchema,
+    game: ReturnType<typeof play>,
+    same = false
+  ) =>
+    takeResult(
+      ...([flow, game.save(), 12] as const),
+      { job: 'build', value: { done: same, message: 'No key.' } },
+      ...([true, same] as const)
+    );
+  const sendBack = (game: ReturnType<typeof play>) => {
+    game.build(12).start();
+    game.review(12, false, true).start();
+    return game;
+  };
+
+  it('Stuck goes to another agent, with the reason', () => {
+    const { work, said } = talk(withRows([stuck(other)]), begin());
+    expect(work.tickets[0]).toMatchObject({
+      ...{ state: 'waiting', step: 'doing', agent: 'frontend', need: null },
+      note: 'Backend was stuck: No key.',
+      home: null,
+      sent: { 'doing/backend > doing/frontend > stuck': 1 },
+    });
+    expect(said).toMatchObject([
+      { to: null, text: 'Backend was stuck, so Frontend takes over.' },
+    ]);
+    const game = begin(stuck(other)).build(12, false);
+    expect(game.start()).toEqual(['frontend 12']);
+  });
+
+  it('Stuck lets the same agent try again, up to its limit', () => {
+    const flow = withRows([stuck(from)]);
+    const { said } = talk(flow, begin());
+    expect(said[0]?.text).toBe('Backend was stuck, so it tries again.');
+    const game = begin(stuck(from));
+    for (let i = 0; i < 3; i += 1) {
+      expect(game.build(12, false).start()).toEqual(['backend 12']);
+    }
+    game.build(12, false);
+    const ticket = game.get(12);
+    expect(ticket).toMatchObject({
+      ...{ state: 'yours', need: 'limit', next: from, runCount: 4 },
+      note: 'Backend was stuck: Built.',
+    });
+    expect(ticket.problem).toBe(
+      'Backend was stuck. Its row for that was used 3 times already, and that is your limit. Backend says: Built.'
+    );
+    expect(game.said.at(-1)).toBe('backend > you');
+    expect(game.retry(12).start()).toEqual(['backend 12']);
+  });
+
+  it('gives a ticket to the one in the row after your "Go on"', () => {
+    const game = begin(stuck(other, 1)).build(12, false).start();
+    expect(game).toEqual(['frontend 12']);
+    const again = begin(stuck(other, 1))
+      .edit(12, { sent: { [`${from} > ${other} > stuck`]: 1 } })
+      .build(12, false);
+    expect(again.get(12)).toMatchObject({ need: 'limit', next: other });
+    expect(again.get(12).problem).toContain('used once already');
+    expect(again.retry(12).start()).toEqual(['frontend 12']);
+    expect(again.get(12).note).toBe('Backend was stuck: Built.');
+  });
+
+  it('Stuck comes to you without a row, or when the row says so', () => {
+    const without = begin().build(12, false).get(12);
+    expect(without).toMatchObject({
+      ...{ state: 'yours', need: 'stuck', problem: 'Built.', next: null },
+      ...{ note: '', sent: {} },
+    });
+    const { at: _, changedAt: __, ...rest } = without;
+    const asked = begin(stuck('you'), changed(other)).build(12, false);
+    expect(asked.get(12)).toMatchObject(rest);
+    expect(asked.said).toEqual(['backend > you']);
+  });
+
+  it('Stuck applies where no other way leads on', () => {
+    const wires = base.wires.filter((one) => one.from !== from);
+    const cut = { ...base, wires };
+    const go = (...rows: WireSchema[]) =>
+      talk(withRows(rows, {}, cut), begin()).work.tickets[0];
+    expect(go(stuck(other))).toMatchObject({ agent: 'frontend', need: null });
+    expect(go()?.problem).toContain('Nothing leads on');
+    expect(go(stuck('you'))?.problem).toContain('Nothing leads on');
+  });
+
+  it('Changed nothing goes to another agent, with the reason', () => {
+    const flow = withRows([changed(other)]);
+    const { work, said } = talk(flow, sendBack(begin()), true);
+    expect(work.tickets[0]).toMatchObject({
+      ...{ state: 'waiting', agent: 'frontend', home: from, isBack: true },
+      note: 'Backend was sent back and changed nothing: No key.',
+      sent: {
+        [`review/reviewer > ${from}`]: 1,
+        [`${from} > ${other} > changed`]: 1,
+      },
+    });
+    expect(said).toMatchObject([
+      { to: null, text: 'Backend changed nothing, so Frontend takes over.' },
+    ]);
+    // The next one is caught too, and has no row of its own.
+    const game = sendBack(begin(changed(other))).build(12, true, true);
+    expect(game.start()).toEqual(['frontend 12']);
+    game.build(12, true, true);
+    expect(game.get(12)).toMatchObject({ need: 'limit', agent: 'frontend' });
+    expect(game.get(12).problem).toContain('Nothing changed since');
+  });
+
+  it('Changed nothing lets the same agent try again, up to its limit', () => {
+    const game = sendBack(begin(changed(from)));
+    for (let i = 0; i < 3; i += 1) {
+      expect(game.build(12, true, true).start()).toEqual(['backend 12']);
+    }
+    game.build(12, true, true);
+    expect(game.get(12)).toMatchObject({ need: 'limit', next: from });
+    expect(game.get(12).problem).toContain(
+      'changed nothing. Its row for that was used 3 times'
+    );
+    const real = sendBack(begin(changed(from))).build(12, true, true);
+    real.start();
+    expect(real.build(12).start()).toEqual(['reviewer 12']);
+  });
+
+  it('Changed nothing comes to you without a row, or when it says so', () => {
+    for (const rows of [[], [changed('you')], [stuck(other)]]) {
+      const game = sendBack(begin(...rows)).build(12, true, true);
+      expect(game.get(12)).toMatchObject({
+        ...{ state: 'yours', need: 'limit', next: 'review/reviewer' },
+        problem: 'Nothing changed since it was sent back. Backend says: Built.',
+      });
+      expect(game.said.at(-1)).toBe('backend > you');
+    }
+    const first = begin(changed(other)).build(12, true, true);
+    expect(first.start()).toEqual(['reviewer 12']);
+  });
+
+  it('ends with you when two agents send it back and forth', () => {
+    const rows = [stuck(other, 2), wire(other, from, { when: 'stuck' })];
+    const count = (flow: FlowSchema) => {
+      const game = play(flow).ask('Fix it');
+      let runs = 0;
+      while (runs < 99 && game.start().length) {
+        runs += 1;
+        game.build(12, false);
+      }
+      return game.get(12);
+    };
+    const all = count(withRows(rows));
+    expect(all).toMatchObject({ state: 'yours', need: 'limit', runCount: 5 });
+    expect(all.problem).toContain('used 2 times');
+    const few = count(withRows(rows, { mostRuns: 3 }));
+    expect(few).toMatchObject({ state: 'yours', need: 'limit', runCount: 3 });
+    expect(few.problem).toContain('3 agent runs');
+  });
+
+  it('leaves the other parts of a split ticket alone', () => {
+    const [route] = FLOW.routes as [RouteSchema];
+    const game = play(withRows([stuck(from, 1)], {}, route)).ask('A wish');
+    game.start();
+    game.spec(12).start();
+    game.split(12, part('backend'), part('frontend'), part('frontend', [1]));
+    expect(game.start()).toEqual(['backend 12', 'frontend 13']);
+    const others = () => [game.get(13), game.get(14)];
+    const before = others();
+    game.build(12, false);
+    expect(others()).toEqual(before);
+    expect(game.start()).toEqual(['backend 12']);
+    expect(others()).toEqual(before);
+    game.build(12, false);
+    expect(game.start()).toEqual([]);
+    expect(game.look()).toEqual([
+      ...['12 doing limit', '13 doing working', '14 doing waiting'],
+    ]);
+  });
+
+  describe('at a commit', () => {
+    const ship = { agent: 'shipper', step: 'commit' };
+    const second = { agent: 'second', step: 'commit' };
+    const steps: FlowSchema['steps'] = [
+      ...USUAL_STEPS,
+      { id: 'commit', name: 'Commit', kind: 'commit', share: 'split' },
+    ];
+    const team = [...TEAM.slice(2, 3), ship, second];
+    const [route] = wired({}, steps, team).routes as [RouteSchema];
+    const fail = {
+      job: 'commit',
+      value: { done: false, message: 'No.', commit: '' },
+    } as const;
+    const ready = (to: string) => {
+      const row = wire('commit/shipper', to, { when: 'stuck' });
+      const game = play(withRows([row], { steps }, route), false);
+      game.ask('Fix it').start();
+      const next = 'commit/shipper';
+      const value = { done: true, message: 'Ok.', next };
+      game.finish(12, { job: 'build', value }).pass(12);
+      expect(game.start()).toEqual(['shipper 12']);
+      return game.finish(12, fail);
+    };
+    it('does not ask you twice for the same agent', () => {
+      expect(ready('commit/shipper').start()).toEqual(['shipper 12']);
+    });
+    it('asks you before somebody else commits', () => {
+      const game = ready('commit/second');
+      expect(game.start()).toEqual([]);
+      expect(game.look()).toEqual(['12 commit go']);
+      expect(game.pass(12).start()).toEqual(['second 12']);
+    });
   });
 });

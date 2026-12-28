@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { upgradeFlow } from './upgradeFlow';
 
-import { flowSchema } from '~shared/board';
+import { flowSchema, type RouteSchema } from '~shared/board';
 import { listProblems } from '~shared/routes/listProblems';
+import { USUAL_STEPS } from '~shared/steps';
 
 const OLD = {
   places: [
@@ -62,6 +63,34 @@ describe('upgradeFlow', () => {
     const now = upgradeFlow(OLD);
     expect(upgradeFlow(now)).toBe(now);
     const empty = flowSchema.parse(upgradeFlow({ ...OLD, places: [] }));
-    expect(empty.routes).toMatchObject([{ blocks: [], wires: [] }]);
+    expect(empty.routes).toMatchObject([{ steps: [], blocks: [], wires: [] }]);
+  });
+  it('gives each route the steps its agents stand on', () => {
+    const places = OLD.places.filter(({ step }) => step !== 'todo');
+    const old = flowSchema.parse(upgradeFlow({ ...OLD, places }));
+    const used = ['spec', 'doing', 'review'];
+    expect(old.routes.map(({ steps }) => steps)).toEqual([used]);
+
+    const [{ steps: _, ...bare }] = old.routes as [RouteSchema];
+    const blocks = [...bare.blocks].reverse();
+    const chosen = { ...bare, id: 'chosen', steps: ['todo'] };
+    const saved = { ...old, routes: [{ ...bare, blocks }, chosen] };
+    const now = flowSchema.parse(upgradeFlow(saved));
+    expect(now).toEqual({
+      ...saved,
+      routes: [{ ...bare, blocks, steps: used }, chosen],
+    });
+    expect(upgradeFlow(now)).toBe(now);
+  });
+  it('hands back what it cannot read', () => {
+    const wrong = [
+      ...[null, undefined, 4, 'flow', [], {}, { routes: null }],
+      ...[
+        { steps: [null], routes: [null] },
+        { ...OLD, places: 'all' },
+      ],
+      { steps: USUAL_STEPS, routes: [{ blocks: [{}] }, 7] },
+    ];
+    for (const saved of wrong) expect(upgradeFlow(saved)).toBe(saved);
   });
 });
