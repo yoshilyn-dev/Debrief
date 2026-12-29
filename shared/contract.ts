@@ -145,6 +145,38 @@ const skillUpdateSchema = z.object({
 });
 export type SkillUpdateSchema = z.infer<typeof skillUpdateSchema>;
 
+/** An older text of an agent or a rules file, which a change replaced. */
+export const agentVersionSchema = z.object({
+  id: z.string(),
+  at: z.number(),
+  text: z.string(),
+});
+export type AgentVersionSchema = z.infer<typeof agentVersionSchema>;
+
+const ownAgentSchema = projectSchema.extend({ name: agentNameSchema });
+
+const ruleSchema = z.object({
+  /** Seen from the project, with `/`. The same text as in an agent's `reads`. */
+  path: z.string(),
+  /** `agents` is AGENTS.md, and `claude` is CLAUDE.md. */
+  kind: z.enum(['rule', 'agents', 'claude']),
+  /** Its first heading, or its description. Can be empty. */
+  about: z.string(),
+  /** The patterns at its top. Without any, it always counts. */
+  paths: z.array(z.string()),
+  /**
+   * When Claude Code loads it by itself: at the `start` of every session, once
+   * a file fits its `paths`, or `never`.
+   */
+  loads: z.enum(['start', 'paths', 'never']),
+});
+export type RuleSchema = z.infer<typeof ruleSchema>;
+
+const ruleDetailSchema = ruleSchema.extend({ text: z.string() });
+export type RuleDetailSchema = z.infer<typeof ruleDetailSchema>;
+
+const ownRuleSchema = projectSchema.extend({ path: pathSchema });
+
 export const requestSchemas = {
   appVersion: z.undefined(),
   restart: z.undefined(),
@@ -195,7 +227,16 @@ export const requestSchemas = {
     was: agentNameSchema.optional(),
     agent: agentFormSchema.partial(),
   }),
-  deleteAgent: projectSchema.extend({ name: agentNameSchema }),
+  deleteAgent: ownAgentSchema,
+  /** Writes the whole md file, but only when it still says `before`. */
+  saveAgentFile: ownAgentSchema.extend({
+    before: z.string(),
+    text: z.string(),
+  }),
+  /** Newest first. */
+  listAgentVersions: ownAgentSchema,
+  /** Keeps a text you did not save, and leaves the file alone. */
+  keepAgentVersion: ownAgentSchema.extend({ text: z.string() }),
   startTeam: projectSchema,
 
   listSkills: projectSchema,
@@ -215,6 +256,25 @@ export const requestSchemas = {
   /** Adds the folder you picked last. The page never sends a path. */
   addSkill: projectSchema,
   removeSkill: skillPayloadSchema,
+
+  /** The rules of the project, AGENTS.md and CLAUDE.md, when they exist. */
+  listRules: projectSchema,
+  readRule: ownRuleSchema,
+  /** The name has no `.md`. `createRules` says what is wrong with one. */
+  createRule: projectSchema.extend({ name: z.string().trim() }),
+  /** Writes the whole md file, but only when it still says `before`. */
+  saveRule: ownRuleSchema.extend({ before: z.string(), text: z.string() }),
+  /** Also takes it out of "Read first" of every agent. */
+  removeRule: ownRuleSchema,
+  /** Newest first. */
+  listRuleVersions: ownRuleSchema,
+  /** Keeps a text you did not save, and leaves the file alone. */
+  keepRuleVersion: ownRuleSchema.extend({ text: z.string() }),
+  countRuleMatches: projectSchema.extend({
+    patterns: z.array(z.string().max(1000)).max(500),
+  }),
+  /** Outside tools that an agent may get, in this project or everywhere. */
+  listMcpServers: projectSchema,
 
   listOnline: z.undefined(),
   searchOnline: z.object({ query: z.string().trim().max(200) }),
@@ -558,6 +618,10 @@ export type RequestResult = {
   saveFlow: null;
   saveAgent: null;
   deleteAgent: null;
+  /** Not saved when the file changed on `disk` since you started. */
+  saveAgentFile: { saved: true; name: string } | { saved: false; disk: string };
+  listAgentVersions: AgentVersionSchema[];
+  keepAgentVersion: null;
   startTeam: null;
   listSkills: SkillSchema[];
   readSkill: SkillDetailSchema;
@@ -567,6 +631,18 @@ export type RequestResult = {
   pickSkillFolder: PickedSkillSchema | null;
   addSkill: null;
   removeSkill: null;
+  listRules: RuleSchema[];
+  readRule: RuleDetailSchema;
+  createRule: { path: string };
+  /** Not saved when the file changed on `disk` since you started. */
+  saveRule: { saved: true } | { saved: false; disk: string };
+  removeRule: null;
+  listRuleVersions: AgentVersionSchema[];
+  keepRuleVersion: null;
+  /** In the order of `patterns`. The total has each file once. */
+  countRuleMatches: { counts: number[]; total: number };
+  /** Only names. What is in their settings stays there. */
+  listMcpServers: string[];
   listOnline: OnlineSkillSchema[];
   searchOnline: OnlineSkillSchema[];
   readOnline: OnlineReadSchema;

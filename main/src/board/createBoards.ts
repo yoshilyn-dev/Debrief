@@ -8,6 +8,7 @@ import type { createAsks } from '../chats/createAsks';
 import type { createClaude } from '../claude/createClaude';
 import type { createCopies } from '../copies/createCopies';
 import { createStore } from '../createStore';
+import type { createSkills } from '../skills/createSkills';
 
 import { createPages } from './createPages';
 import type { createSetup } from './createSetup';
@@ -104,6 +105,7 @@ type Props = {
   asks: ReturnType<typeof createAsks>;
   agents: Pick<ReturnType<typeof createAgents>, 'list'>;
   setup: Pick<ReturnType<typeof createSetup>, 'readFlow'>;
+  skills: Pick<ReturnType<typeof createSkills>, 'write'>;
   copies: ReturnType<typeof createCopies>;
   findChatEnd: (chatId: string) => Promise<number>;
   checkFolder: (path: string) => Promise<void>;
@@ -456,6 +458,8 @@ export const createBoards = (props: Props) => {
     const mates = all.filter(
       ({ name }) => name !== run.agent && names.includes(name)
     );
+    const { folder: at } = place;
+    const skills = await props.skills.write(project, at, agent.skills);
     const missing = [...RULES, ...agent.reads].filter(
       (path) =>
         !existsSync(join(place.folder, path)) && existsSync(join(project, path))
@@ -471,6 +475,8 @@ export const createBoards = (props: Props) => {
         model: ticket.model ?? agent.model,
         effort: ticket.effort ?? agent.effort,
       },
+      skills: skills.text,
+      lost: skills.missed,
       step,
       job,
       ways,
@@ -599,7 +605,7 @@ export const createBoards = (props: Props) => {
   const work = async (board: Board, run: Run) => {
     const { ticket, agent } = run;
     try {
-      const { write, ...plan } = await prepare(board, run);
+      const { write, lost, ...plan } = await prepare(board, run);
       const { chatId, step, job } = plan;
       const asked = find(board, ticket);
       const isNew = asked.cut !== step;
@@ -616,6 +622,10 @@ export const createBoards = (props: Props) => {
       const runCount = now.runCount + (isNew ? 1 : 0);
       const hasActed = !isNew && now.hasActed;
       edit(board, ticket, { runs, runCount, cut: step, before, hasActed });
+      if (isNew && lost.length) {
+        const text = `I work without a skill, as it can’t be read: ${lost.join(', ')}.`;
+        change(board, {}, [{ from: agent, to: 'you', ticket, text }]);
+      }
       const { mostTokens } = board.flow;
       run.live = startRun({
         ...plan,

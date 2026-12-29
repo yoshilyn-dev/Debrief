@@ -84,6 +84,7 @@ const start = async () => {
       asks: createAsks(),
       agents: createAgents(user),
       setup: { readFlow: async () => app.flow },
+      skills: { write: async () => ({ text: '', missed: [] }) },
       copies,
       findChatEnd: async () => 1,
       checkFolder: async () => {},

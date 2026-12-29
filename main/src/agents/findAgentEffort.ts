@@ -1,8 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { readFrontmatter } from './readFrontmatter';
-
+import { readFrontmatter } from '~shared/agents/readFrontmatter';
 import { type EffortSchema, effortSchema } from '~shared/contract';
 
 const readAgents = async (folder: string) => {

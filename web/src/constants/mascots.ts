@@ -312,6 +312,211 @@ const writer: Painter = (stage) => {
   ]);
 };
 
+const chef: Painter = (stage) => {
+  body(stage, [
+    '...WWWWWWWWWWWW...',
+    '.WWWWWWWWWWWWWWWW.',
+    'WWWWWWWWWWWWWWWWWW',
+    'WWWWWWWWWWWWWWWWWW',
+    '.WWWWWWWWWWWWWWWW.',
+    '..WWLWWWLLWWWLWW..',
+    '..WWLWWWLLWWWLWW..',
+    '..WWLWWWLLWWWLWW..',
+    '..MMMMMMMMMMMMMM..',
+    '..MMMMMMMMMMMMMM..',
+  ]);
+  hold(stage, [
+    '.DDDD.',
+    'DWWWWD',
+    'DWMMWD',
+    'DWWWWD',
+    '.DDDD.',
+    '..MM..',
+    '..MM..',
+    '..MM..',
+  ]);
+};
+
+const magician: Painter = (stage) => {
+  body(stage, [
+    '....DDDDDDDDDDDDDD....',
+    '....DMDDDDDDDDDDDD....',
+    '....DMDDDDDDDDDDDD....',
+    '....DMDDDDDDDDDDDD....',
+    '....DMDDDDDDDDDDDD....',
+    '....WWWWWWWWWWWWWW....',
+    '....WWWWWWWWWWWWWW....',
+    'DDDDDDDDDDDDDDDDDDDDDD',
+    '.MMMMMMMMMMMMMMMMMMMM.',
+  ]);
+  const spark = stage.frame
+    ? ['W...W', '..W..', 'W...W']
+    : ['..W..', '.WWW.', '..W..'];
+  hold(stage, [...spark, '..W..', '..M..', '..M..', '..M..', '..M..']);
+};
+
+const cowboy: Painter = (stage) => {
+  body(stage, [
+    '.......MMM....MMM.......',
+    '......MMMMMMMMMMMM......',
+    '......MMMMDDDDMMMM......',
+    '......MMMMMMMMMMMM......',
+    '......WWWWWWWWWWWW......',
+    'MM....DDDDDDDDDDDD....MM',
+    'MMMM..MMMMMMMMMMMM..MMMM',
+    '.MMMMMMMMMMMMMMMMMMMMMM.',
+    '....DDDDDDDDDDDDDDDD....',
+  ]);
+  hold(stage, ['MM..MM', 'LL..LL', 'LL..LL', 'LL..LL', 'LLLLLL', '.LLLL.']);
+};
+
+const graduate: Painter = (stage) => {
+  body(stage, [
+    '..........MMMM..........',
+    '......MMMMMMMMMMMM......',
+    '..MMMMMMMMMMMMMMMMMMMM..',
+    'MMMMMMMMMMMWWMMMMMMMMMMM',
+    '..MMMMMMMMMMMWWWWWWWWW..',
+    '.....DDMMMMMMMMMMDD..W..',
+    '.....DDDDDDDDDDDDDD..W..',
+    '.....DDDDDDDDDDDDDD.WWW.',
+    '.....DDDDDDDDDDDDDD.WWW.',
+  ]);
+  hold(stage, [
+    '.WWW.',
+    'WMMMW',
+    'WWWWW',
+    'WWWWW',
+    'DDDDD',
+    'WWWWW',
+    'WWWWW',
+    '.WWW.',
+  ]);
+};
+
+const camper: Painter = (stage) => {
+  body(stage, [
+    '......LLLLLLLLLL......',
+    '.....LLLLLLLLLLLL.....',
+    '.....LLDLLLLLLDLL.....',
+    '....LLLLLLLLLLLLLL....',
+    '....MMMMMMMMMMMMMM....',
+    '...LLLLLLLLLLLLLLLL...',
+    '.LLLLLLLLLLLLLLLLLLLL.',
+    'LLLLLLLLLLLLLLLLLLLLLL',
+    '.DDDDDDDDDDDDDDDDDDDD.',
+  ]);
+  const light = stage.frame ? 'MDWWDM' : 'MWWWWM';
+  hold(stage, ['..MM..', '.M..M.', 'MMMMMM', 'MDWWDM', light, light, 'MMMMMM']);
+};
+
+const detective: Painter = (stage) => {
+  body(stage, [
+    '........WW..WW........',
+    '.........WWWW.........',
+    '......MMDDMMDDMM......',
+    '....DDMMDDMMDDMMDD....',
+    '....MMDDMMDDMMDDMM....',
+    '....DDMMDDMMDDMMDD....',
+    '...LLLLLLLLLLLLLLLL...',
+    '.MMMMMMMMMMMMMMMMMMMM.',
+    'MMMMM............MMMMM',
+  ]);
+  hold(stage, [
+    stage.frame ? 'W.WW.W' : '.W..W.',
+    '......',
+    'LWWWWL',
+    'MMMMMM',
+    '.MMMM.',
+    '..DD..',
+    '..DD..',
+    '..DD..',
+    '..DD..',
+  ]);
+};
+
+const hiker: Painter = (stage) => {
+  body(stage, [
+    '......WWWW......',
+    '.....WWWWWW.....',
+    '......WWWW......',
+    '...MMMMMMMMMM...',
+    '..MMMMMMMMMMMM..',
+    '.MMWWMMWWMMWWMM.',
+    '.WWMMWWMMWWMMWW.',
+    'LDLLDLLDDLLDLLDL',
+    'LDLLDLLDDLLDLLDL',
+  ]);
+  const steam = stage.frame ? ['.L.L..', '..L.L.'] : ['..L.L.', '.L.L..'];
+  hold(stage, [...steam, 'WWWWW.', 'WWWWWW', 'WWWW.W', 'WWWWWW', 'LLLLL.']);
+};
+
+const royal: Painter = (stage) => {
+  body(stage, [
+    '.W......WW......W.',
+    'WWW....WWWW....WWW',
+    '.WW...WWWWWW...WW.',
+    '.WWW.WWWWWWWW.WWW.',
+    '.WWWWWWWWWWWWWWWW.',
+    '.WWDDWWWMMWWWDDWW.',
+    '.WWDDWWWMMWWWDDWW.',
+    '.LLLLLLLLLLLLLLLL.',
+  ]);
+  hold(stage, [
+    '..W..',
+    '.WWW.',
+    'WWDWW',
+    '.WWW.',
+    '..M..',
+    '..M..',
+    '..M..',
+    '..M..',
+    '..M..',
+  ]);
+};
+
+const gardener: Painter = (stage) => {
+  body(stage, [
+    '........LLLLLLLL........',
+    '......LLMLLMLLMLLM......',
+    '......LMLLMLLMLLML......',
+    '......DDDDDDDDDDDD......',
+    '......DDDDDDDDDDDD......',
+    '...LLMLLMLLMLLMLLMLLM...',
+    '.LMLLMLLMLLMLLMLLMLLMLL.',
+    'LLLMLLMLLMLLMLLMLLMLLMLL',
+    '.L.LL.LLL.LLLL.LLL.LL.L.',
+  ]);
+  const bloom = stage.frame
+    ? ['.W.W..', 'WWDWW.', '.W.W..', '..M...']
+    : ['..W.W.', '.WWDWW', '..W.W.', '...M..'];
+  hold(stage, [...bloom, '.MMM..', 'MMMMMM', '.DDDD.', '.DDDD.']);
+};
+
+const dreamer: Painter = (stage) => {
+  body(stage, [
+    '......LLLLLLLL........',
+    '....LLLLLLLLLLLL......',
+    '....MMMMMMMMMMMMMM....',
+    '....LLLLLLLLLLLLLLL...',
+    '....LLLLLLLLLLLLLLLL..',
+    '....MMMMMMMMMMMMMM.MM.',
+    '....LLLLLLLLLLLLLL.LL.',
+    '...WWWWWWWWWWWWWWW.WWW',
+    '...WWWWWWWWWWWWWWW.WWW',
+  ]);
+  hold(stage, [
+    stage.frame ? '.W...' : '...W.',
+    '..W..',
+    '.WWW.',
+    '..D..',
+    '.LLL.',
+    '.LLL.',
+    '.LLL.',
+    'MMMMM',
+  ]);
+};
+
 export const MASCOTS = {
   claude: plain,
   translator,
@@ -322,6 +527,16 @@ export const MASCOTS = {
   tester,
   guard,
   writer,
+  chef,
+  magician,
+  cowboy,
+  graduate,
+  camper,
+  detective,
+  hiker,
+  royal,
+  gardener,
+  dreamer,
 } as const satisfies Record<string, Painter>;
 
 export type MascotName = keyof typeof MASCOTS;

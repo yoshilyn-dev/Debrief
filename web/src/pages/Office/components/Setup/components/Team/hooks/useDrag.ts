@@ -8,14 +8,17 @@ import {
 
 const FAR_ENOUGH = 5;
 const EDGE = 40;
+/** In pixels per millisecond. */
+const SCROLL_SPEED = 0.6;
 
-/** An agent goes on a step, or beside all of them. A skill goes on an agent. */
+/** An agent goes on a step, or off it on the shelf. A skill goes on an agent. */
 export type Card =
-  | { kind: 'agent'; agent: string; from: string | null }
+  | { kind: 'agent'; agent: string; from: string | null; onShelf?: true }
   | { kind: 'skill'; skill: string };
 type Point = { x: number; y: number };
 type Drag = {
   card: Card;
+  element: Element;
   width: number;
   /** Where the card is that you took it from. */
   home: Point;
@@ -26,23 +29,27 @@ type Drag = {
 };
 type Held = Pick<Drag, 'card' | 'over' | 'width'>;
 
-const findTarget = ({ kind }: Card, { x, y }: Point) => {
+const findTarget = (card: Card, { x, y }: Point) => {
   const under = document.elementFromPoint(x, y);
-  return kind === 'agent'
-    ? under?.closest<HTMLElement>('[data-step]')?.dataset.step
-    : under?.closest<HTMLElement>('[data-agent-card]')?.dataset.agentCard;
+  if (card.kind === 'skill') {
+    const agent = under?.closest<HTMLElement>('[data-agent-card]');
+    return agent?.dataset.agentCard ?? null;
+  }
+  const step = under?.closest<HTMLElement>('[data-step]')?.dataset.step ?? null;
+  // From the shelf back to the shelf is no change.
+  return step === '' && card.onShelf ? null : step;
 };
 
-const scrollAlong = (card: Element, { x, y }: Point) => {
-  const box = card.closest('.team')?.querySelector('.team-scroll');
+const scrollAlong = ({ element, at: { x, y } }: Drag, by: number) => {
+  const box = element.closest('.team')?.querySelector('.team-scroll');
   const steps = box?.querySelector('.team-steps');
   if (!box || !steps) return;
   const { left, right, top, bottom } = box.getBoundingClientRect();
   if (y < top || y > bottom) return;
-  if (x > right - EDGE) steps.scrollBy(EDGE / 3, 0);
-  if (x < left + EDGE) steps.scrollBy(-EDGE / 3, 0);
-  if (y > bottom - EDGE) box.scrollBy(0, EDGE / 3);
-  if (y < top + EDGE) box.scrollBy(0, -EDGE / 3);
+  if (x > right - EDGE) steps.scrollBy(by, 0);
+  if (x < left + EDGE) steps.scrollBy(-by, 0);
+  if (y > bottom - EDGE) box.scrollBy(0, by);
+  if (y < top + EDGE) box.scrollBy(0, -by);
 };
 
 /** The click right after a drag, if there is one, belongs to the drag. */
@@ -68,6 +75,29 @@ export const useDrag = (onDrop: (card: Card, target: string) => boolean) => {
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: the copy is there from now on
   useLayoutEffect(place, [isHeld]);
+
+  const look = (now: Drag) => {
+    const { card, at, width } = now;
+    const over = findTarget(card, at);
+    if (!now.moving || over !== now.over) setHeld({ card, over, width });
+    drag.current = { ...now, over, moving: true };
+  };
+  // Also while the mouse is still, so you can wait at an edge.
+  useEffect(() => {
+    if (!isHeld) return;
+    let last: number | null = null;
+    const scroll = (time: number) => {
+      const now = drag.current;
+      if (now?.moving) {
+        scrollAlong(now, (time - (last ?? time)) * SCROLL_SPEED);
+        look(now);
+      }
+      last = time;
+      frame = requestAnimationFrame(scroll);
+    };
+    let frame = requestAnimationFrame(scroll);
+    return () => cancelAnimationFrame(frame);
+  });
 
   const goHome = ({ home }: Drag) => {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -104,7 +134,8 @@ export const useDrag = (onDrop: (card: Card, target: string) => boolean) => {
     const at = { x: event.clientX, y: event.clientY };
     setHeld(null);
     drag.current = {
-      ...{ card, width, home: { x: left, y: top }, start: at, at },
+      ...{ card, element: event.currentTarget, width },
+      ...{ home: { x: left, y: top }, start: at, at },
       over: null,
       moving: false,
     };
@@ -115,11 +146,7 @@ export const useDrag = (onDrop: (card: Card, target: string) => boolean) => {
     const at = { x: event.clientX, y: event.clientY };
     const far = Math.hypot(at.x - now.start.x, at.y - now.start.y);
     if (!now.moving && far < FAR_ENOUGH) return;
-    scrollAlong(event.currentTarget, at);
-    const { card, width } = now;
-    const over = findTarget(card, at) ?? null;
-    if (!now.moving || over !== now.over) setHeld({ card, over, width });
-    drag.current = { ...now, at, over, moving: true };
+    look({ ...now, at });
     place();
   };
   const end = (event: PointerEvent<HTMLElement>) => {

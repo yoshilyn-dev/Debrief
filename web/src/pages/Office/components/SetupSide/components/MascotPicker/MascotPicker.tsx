@@ -11,6 +11,16 @@ const OUTFITS: Record<MascotName, string> = {
   tester: 'Goggles',
   guard: 'Cap and shield',
   writer: 'Scarf',
+  chef: 'Chef hat',
+  magician: 'Top hat',
+  cowboy: 'Cowboy hat',
+  graduate: 'Graduation cap',
+  camper: 'Bucket hat',
+  detective: 'Deerstalker',
+  hiker: 'Woolly hat',
+  royal: 'Crown',
+  gardener: 'Straw hat',
+  dreamer: 'Nightcap',
 };
 const NAMES = Object.keys(MASCOTS) as MascotName[];
 

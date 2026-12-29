@@ -6,20 +6,14 @@ import { Remove } from '../Remove/Remove';
 import { Rows } from '../Rows/Rows';
 
 import { Chips } from '~/components/Chips/Chips';
-import { EffortBar } from '~/components/EffortBar/EffortBar';
 import { Mascot } from '~/components/Mascot/Mascot';
+import { ModelFields } from '~/components/ModelFields/ModelFields';
 import { Picker } from '~/components/Picker/Picker';
 import { Problem } from '~/components/Problem/Problem';
-import { NEW_AGENT } from '~/constants/agents';
-import { EFFORT_TEXT } from '~/constants/efforts';
-import { useModelsQuery } from '~/hooks/queries/accountQueries';
-import { useStored } from '~/hooks/useStored';
+import { MAY, NEW_AGENT } from '~/constants/agents';
 import { chooseMascot } from '~/utils/chooseMascot';
-import { fitEffort } from '~/utils/fitEffort';
-import { fitHow } from '~/utils/fitHow';
 import { joinWords } from '~/utils/joinWords';
 import { moveBlock } from '~/utils/moveBlock';
-import { nameModel } from '~/utils/nameModel';
 import { nameStep } from '~/utils/nameStep';
 import { toAgentName } from '~/utils/toAgentName';
 import type {
@@ -29,17 +23,9 @@ import type {
   RouteSchema,
   SetupSchema,
 } from '~shared/board';
-import type { HowSchema } from '~shared/contract';
 import { nameAgent } from '~shared/nameAgent';
 import { listRouteSteps } from '~shared/routes/routeSteps';
 import { toBlockId } from '~shared/routes/toBlockId';
-
-const INHERIT = 'inherit';
-const MAY: { value: AgentFormSchema['may'][number]; name: string }[] = [
-  { value: 'read', name: 'Read files' },
-  { value: 'edit', name: 'Edit files' },
-  { value: 'run', name: 'Run commands' },
-];
 
 const toOptions = (all: string[], chosen: string[]) =>
   [...new Set([...all, ...chosen])].map((one) => ({ value: one, name: one }));
@@ -59,6 +45,8 @@ type Props = {
   onSave: () => void;
   onUndo: () => void;
   onRemove: () => void;
+  /** Its own page, where you can change the whole file. */
+  onOpen: () => void;
   onAllSettings: () => void;
 };
 
@@ -77,6 +65,7 @@ export const AgentPanel = ({
   onSave,
   onUndo,
   onRemove,
+  onOpen,
   onAllSettings,
 }: Props) => {
   const { flow } = setup;
@@ -84,30 +73,16 @@ export const AgentPanel = ({
   const [dressing, setDressing] = useState(false);
   const name = useRef<HTMLInputElement>(null);
   const isNew = agent.name.startsWith(NEW_AGENT) && !agent.job;
+  const open = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (isNew) name.current?.select();
+    // You came back from its page, and the button you used is gone.
+    else if (document.activeElement === document.body) {
+      open.current?.focus({ preventScroll: true });
+    }
   }, [isNew]);
   const change = (changes: Partial<AgentFormSchema>) =>
     onForm({ ...form, ...changes });
-
-  const models = useModelsQuery();
-  const [lastHow] = useStored<HowSchema>('office-how');
-  const list = models.data?.models ?? [];
-  const usual = models.data && fitHow(lastHow, models.data).model;
-  const findLevels = (id: string) =>
-    list.find((model) => model.id === (id === INHERIT ? usual : id))?.efforts ??
-    [];
-  const levels = findLevels(form.model);
-  const isListed =
-    form.model === INHERIT || list.some(({ id }) => id === form.model);
-  const chooseModel = (model: string) => {
-    const supported = findLevels(model);
-    const { effort } = form;
-    change({
-      model,
-      effort: effort && supported.length ? fitEffort(effort, supported) : null,
-    });
-  };
 
   const { steps } = flow;
   const blocks = route?.blocks.filter((one) => one.agent === agent.name) ?? [];
@@ -151,6 +126,9 @@ export const AgentPanel = ({
       </div>
       {nameProblem && <Problem text={nameProblem} />}
       <div className='buttons'>
+        <button ref={open} type='button' className='button' onClick={onOpen}>
+          Open
+        </button>
         <button
           type='button'
           className='button line'
@@ -249,49 +227,7 @@ export const AgentPanel = ({
             />
           );
         })}
-      <div className='field across'>
-        <span>Model</span>
-        <Picker
-          label='Model'
-          value={form.model}
-          options={[
-            ...list.map(({ id, name, about }) => ({ value: id, name, about })),
-            ...(isListed
-              ? []
-              : [{ value: form.model, name: nameModel(form.model) }]),
-            {
-              value: INHERIT,
-              name: 'Same as my chats',
-              about: 'Uses the model you chose last',
-            },
-          ]}
-          onChange={chooseModel}
-        />
-      </div>
-      {levels.length > 0 && (
-        <div className='field across'>
-          <span>Effort</span>
-          <EffortBar
-            value={form.effort}
-            levels={levels}
-            onChange={(effort) => change({ effort })}
-          />
-          <small>
-            {form.effort
-              ? EFFORT_TEXT[form.effort].about
-              : 'The model decides how long to think.'}
-          </small>
-          {form.effort && (
-            <button
-              type='button'
-              className='chip'
-              onClick={() => change({ effort: null })}
-            >
-              Leave it up to the model
-            </button>
-          )}
-        </div>
-      )}
+      <ModelFields model={form.model} effort={form.effort} onChange={change} />
       <label className='field'>
         <span>What it should do</span>
         <textarea

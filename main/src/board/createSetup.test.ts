@@ -64,6 +64,16 @@ describe('createSetup', () => {
       copies: false,
     });
   });
+  it('lists rules in folders too, for "Read first"', async () => {
+    mkdirSync(join(root, '.claude/rules/web/deep'), { recursive: true });
+    mkdirSync(join(root, 'docs/deep'), { recursive: true });
+    const files = ['.claude/rules/a.md', '.claude/rules/web/deep/b.md'];
+    for (const file of [...files, 'docs/deep/c.md', 'docs/d.md']) {
+      writeFileSync(join(root, file), '');
+    }
+    const { files: listed } = await setup.read(root);
+    expect(listed.toSorted()).toEqual([...files, 'AGENTS.md', 'docs/d.md']);
+  });
   it('starts a team on three routes that all work', async () => {
     await setup.startTeam(root);
     const { routes, steps } = await setup.readFlow(root);
@@ -180,6 +190,24 @@ describe('createSetup', () => {
     expect(flow.mascots.backend).toBeUndefined();
     const saved = readFileSync(join(root, '.claude/office.json'), 'utf8');
     expect(JSON.parse(saved)).toEqual(flow);
+  });
+  it('does the same when its name changes in the md file', async () => {
+    await setup.startTeam(root);
+    const { source: before } = await agents.find(root, 'backend');
+    const text = before.replace('name: backend', 'name: server');
+    const file = { project: root, name: 'backend', before, text };
+    expect(await setup.saveAgentFile(file)).toEqual({
+      saved: true,
+      name: 'server',
+    });
+    const flow = await setup.readFlow(root);
+    expect(flow.routes[0]?.blocks[2]).toEqual({
+      agent: 'server',
+      step: 'doing',
+    });
+    expect(JSON.stringify(flow.routes)).not.toContain('backend');
+    expect(flow.mascots).toMatchObject({ server: 'builder' });
+    expect(flow.mascots.backend).toBeUndefined();
   });
   it('forgets the looks of an agent you removed', async () => {
     await setup.startTeam(root);

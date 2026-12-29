@@ -95,6 +95,9 @@ describe('createBoards', () => {
   let shown: BoardSchema | undefined;
   let changes: [WholeBoard | null, WholeBoard][];
   let conflicts: string[];
+  const skills = {
+    write: vi.fn(async () => ({ text: '', missed: [] as string[] })),
+  };
   const copies = {
     canCopy: vi.fn(async () => true),
     reserve: vi.fn(async (_: string, atLeast: number) => atLeast),
@@ -115,6 +118,7 @@ describe('createBoards', () => {
       asks,
       agents,
       setup: { readFlow: async () => flow },
+      skills,
       copies,
       findChatEnd: async (id) => (id ? 1 : 0),
       checkFolder: async (path) => {
@@ -912,6 +916,17 @@ describe('createBoards', () => {
     await boards.closeAll();
     start();
     expect((await readTickets(boards, project))[0]?.tokens).toBe(180_003);
+  });
+
+  it('puts the text of its skills into what an agent is told', async () => {
+    const text = '# Skill: short\n\nBe short.';
+    skills.write.mockResolvedValueOnce({ text, missed: ['gone', 'big'] });
+    const translator = await startOne();
+    const told = translator.options.agents?.translator;
+    expect(told?.prompt).toContain(`your job wins.\n\n${text}`);
+    expect(told?.skills).toBeUndefined();
+    const lost = 'I work without a skill, as it can’t be read: gone, big.';
+    await until(() => shown?.said.some((each) => each.text === lost));
   });
 
   it('gives one agent run no more turns than its file or the app says', async () => {

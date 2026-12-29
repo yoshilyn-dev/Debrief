@@ -243,7 +243,7 @@ describe('createPush', () => {
     await expectSent([['phone', NEEDS_YES]]);
     expect(send.mock.calls[0]?.[2]).toMatchObject({
       vapidDetails: {
-        subject: 'https://github.com/yoshilyn-dev/OTA',
+        subject: 'https://github.com/yoshilyn-dev/Debrief',
         ...keys,
       },
     });

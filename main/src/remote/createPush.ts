@@ -33,7 +33,7 @@ type Message = {
   payload: News | { kind: 'close'; tag: string };
 };
 
-const SUBJECT = 'https://github.com/yoshilyn-dev/OTA';
+const SUBJECT = 'https://github.com/yoshilyn-dev/Debrief';
 const HOSTS = ['fcm.googleapis.com', 'updates.push.services.mozilla.com'];
 /** In seconds. A phone that was off for longer hears nothing old. */
 const KEEP_FOR = 24 * 60 * 60;

@@ -5,7 +5,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 
+import { AgentPage } from './components/AgentPage/AgentPage';
+import { AgentSide } from './components/AgentSide/AgentSide';
 import { Board } from './components/Board/Board';
 import { BoardTools } from './components/BoardTools/BoardTools';
 import { Changes } from './components/Changes/Changes';
@@ -31,7 +34,7 @@ import { UsageSide } from './components/UsageSide/UsageSide';
 
 import { Mascot } from '~/components/Mascot/Mascot';
 import { Problem } from '~/components/Problem/Problem';
-import type { OpenSkill, SetupTab } from '~/constants/setupTabs';
+import type { OpenRule, OpenSkill, SetupTab } from '~/constants/setupTabs';
 import { TABS, type Tab } from '~/constants/tabs';
 import {
   useAccountQuery,
@@ -92,8 +95,10 @@ export const Office = () => {
   const [chat, setChat] = useState<OpenChat | null>(null);
   const [listed, setListed] = useState(true);
   const [picked, setPicked] = useState<SetupSelected>(null);
+  const [agentPage, setAgentPage] = useState<string | null>(null);
   const [setupTab, setSetupTab] = useState<SetupTab>('team');
   const [skill, setSkill] = useState<OpenSkill>(null);
+  const [rule, setRule] = useState<OpenRule>(null);
   const [routes, setRoutes] = useState<Record<string, string>>({});
   const [drawer, setDrawer] = useStored<boolean>('office-drawer');
   const [job, setJob] = useState<ShownJob>(null);
@@ -113,7 +118,9 @@ export const Office = () => {
         setTalk('comms');
         setView(COMMS);
         setPicked(null);
+        setAgentPage(null);
         setSkill(null);
+        setRule(null);
       }),
     [setLastProject]
   );
@@ -194,7 +201,9 @@ export const Office = () => {
     setSelected(null);
     setView(COMMS);
     setPicked(null);
+    setAgentPage(null);
     setSkill(null);
+    setRule(null);
   };
   const select = (next: Selected) => {
     setSelected(next);
@@ -202,9 +211,18 @@ export const Office = () => {
   };
   const openSetup = (next: SetupSelected) => {
     setPicked(next);
+    setAgentPage(null);
     setSetupTab('team');
     setTab('setup');
   };
+  // At once, or its page would look for the old name for a moment.
+  const renameAgent = (was: string, name: string) =>
+    flushSync(() => {
+      setAgentPage((now) => (now === was ? name : now));
+      setPicked((now) =>
+        now?.kind === 'agent' && now.name === was ? { ...now, name } : now
+      );
+    });
   const openJump = (row: JumpRow<Tab>) => {
     setJumping(false);
     if (row.kind === 'Ticket') {
@@ -318,7 +336,16 @@ export const Office = () => {
           {tab === 'changes' && project && (
             <ProjectChanges key={project} project={project} />
           )}
-          {tab === 'setup' && project && (
+          {tab === 'setup' && project && agentPage && (
+            <AgentPage
+              key={project}
+              project={project}
+              name={agentPage}
+              onBack={() => openSetup({ kind: 'agent', name: agentPage })}
+              onRename={renameAgent}
+            />
+          )}
+          {tab === 'setup' && project && !agentPage && (
             <Setup
               key={project}
               project={project}
@@ -326,10 +353,12 @@ export const Office = () => {
               open={routes[project]}
               selected={picked}
               skill={skill}
+              rule={rule}
               onTab={setSetupTab}
               onOpen={(route) => setRoutes({ ...routes, [project]: route })}
               onSelect={setPicked}
               onSkill={setSkill}
+              onRule={setRule}
             />
           )}
           {tab === 'usage' && <Usage marked={marked} />}
@@ -447,7 +476,15 @@ export const Office = () => {
             />
           )}
         </div>
-        {tab === 'setup' && project && (
+        {tab === 'setup' && project && agentPage && (
+          <AgentSide
+            key={project}
+            project={project}
+            name={agentPage}
+            onRename={renameAgent}
+          />
+        )}
+        {tab === 'setup' && project && !agentPage && (
           <SetupSide
             key={project}
             project={project}
@@ -455,9 +492,12 @@ export const Office = () => {
             open={routes[project]}
             selected={picked}
             skill={skill}
+            rule={rule}
             dark={dark}
             onSelect={setPicked}
             onSkill={setSkill}
+            onRule={setRule}
+            onOpen={setAgentPage}
             onDark={setDark}
           />
         )}

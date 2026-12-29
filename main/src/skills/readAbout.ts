@@ -1,5 +1,5 @@
-import { readFrontmatter } from '../agents/readFrontmatter';
-import { splitComment } from '../agents/splitComment';
+import { readFrontmatter } from '~shared/agents/readFrontmatter';
+import { splitComment } from '~shared/agents/splitComment';
 
 const HEAD = /^\uFEFF?---[^\n]*\n([\s\S]*?)(\n---|$)/;
 

@@ -18,7 +18,7 @@ Read first:
 - docs/rules.md
 `;
 const form = () => {
-  const { tools, denied, servers, maxTurns, description, ...rest } =
+  const { tools, denied, servers, inline, maxTurns, description, ...rest } =
     readAgent(FILE);
   return rest;
 };
@@ -48,6 +48,7 @@ mcpServers:
     const file = FILE.replace('color: orange\n', more);
     expect(readAgent(file)).toMatchObject({
       servers: ['slack', 'github'],
+      inline: ['browser'],
       maxTurns: 12,
     });
     expect(readAgent(FILE)).toMatchObject({ servers: [], maxTurns: null });
@@ -66,6 +67,13 @@ describe('writeAgent', () => {
       FILE.replace('color: orange', 'color: orange\neffort: high')
     );
     expect(writeAgent(next, form())).toBe(FILE);
+  });
+  it('keeps the text below a "Read first" in the middle', () => {
+    const file = `${FILE}\n## Rules\n\nBe kind.\n`;
+    const agent = readAgent(file);
+    expect(writeAgent(file, { ...agent, reads: ['docs/rules.md'] })).toBe(
+      file.replace('- AGENTS.md\n', '')
+    );
   });
   it('gives and takes tools', () => {
     const next = writeAgent(FILE, { ...form(), may: ['read', 'edit'] });

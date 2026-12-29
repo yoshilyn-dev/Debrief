@@ -20,6 +20,8 @@ type Props = {
   route: RouteSchema;
   steps: StepSchema[];
   follow: ReturnType<typeof useDrag>['follow'];
+  /** An agent that you let go here is taken off its step. */
+  isOver: boolean;
   isHiring: boolean;
   onHire: () => void;
   /** Null takes the agent off its step. */
@@ -33,6 +35,7 @@ export const Shelf = ({
   route,
   steps,
   follow,
+  isOver,
   isHiring,
   onHire,
   onAgent,
@@ -109,7 +112,12 @@ export const Shelf = ({
     return (
       <li
         key={agent}
-        {...follow({ kind: 'agent', agent, from: place || null })}
+        {...follow({
+          kind: 'agent',
+          agent,
+          from: place || null,
+          onShelf: true,
+        })}
       >
         <MascotPicture name={chooseMascot(agent, flow)} scale={1} />
         <span>
@@ -131,7 +139,11 @@ export const Shelf = ({
   };
 
   return (
-    <section className='shelf' aria-label='What you can put on'>
+    <section
+      className={`shelf${isOver ? ' over' : ''}`}
+      data-step=''
+      aria-label='What you can put on'
+    >
       <div className='shelf-head'>
         <nav className='tabs' aria-label='On the shelf'>
           {TABS.map(({ id, name }) => (
@@ -148,13 +160,13 @@ export const Shelf = ({
             </button>
           ))}
         </nav>
-        <p>
-          {isSkills
-            ? 'A skill is saved in the agent’s file, so it counts in all its workflows.'
-            : steps.length
+        {!isSkills && (
+          <p>
+            {steps.length
               ? 'Drag one onto a step, or press Put on.'
               : 'Press + for a step first, and then put them on it.'}
-        </p>
+          </p>
+        )}
         <input
           type='search'
           aria-label={find}

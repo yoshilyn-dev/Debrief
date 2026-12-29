@@ -3,17 +3,19 @@ import { useRef } from 'react';
 import { AgentPanel } from './components/AgentPanel/AgentPanel';
 import { General } from './components/General/General';
 import { RoutePart } from './components/RoutePart/RoutePart';
+import { RuleSide } from './components/RuleSide/RuleSide';
 import { SkillSide } from './components/SkillSide/SkillSide';
 import { StepPanel } from './components/StepPanel/StepPanel';
 import { useAgentDrafts } from './hooks/useAgentDrafts';
 
-import type { OpenSkill, SetupTab } from '~/constants/setupTabs';
+import type { OpenRule, OpenSkill, SetupTab } from '~/constants/setupTabs';
 import {
   useDeleteAgent,
   useSaveAgent,
   useSaveFlow,
   useSetupQuery,
 } from '~/hooks/queries/setupQueries';
+import { agentDrafts } from '~/utils/agentDrafts';
 import { keepSelected, type SetupSelected } from '~/utils/keepSelected';
 import { putRoute } from '~/utils/putRoute';
 import { readAgentForm } from '~/utils/readAgentForm';
@@ -26,9 +28,12 @@ type Props = {
   open: string | undefined;
   selected: SetupSelected;
   skill: OpenSkill;
+  rule: OpenRule;
   dark: boolean;
   onSelect: (selected: SetupSelected) => void;
   onSkill: (skill: OpenSkill) => void;
+  onRule: (rule: OpenRule) => void;
+  onOpen: (agent: string) => void;
   onDark: (dark: boolean) => void;
 };
 
@@ -38,9 +43,12 @@ export const SetupSide = ({
   open,
   selected: chosen,
   skill,
+  rule,
   dark,
   onSelect,
   onSkill,
+  onRule,
+  onOpen,
   onDark,
 }: Props) => {
   const { data: setup } = useSetupQuery(project);
@@ -51,6 +59,9 @@ export const SetupSide = ({
   const last = useRef<AgentSchema>();
   if (tab === 'skills') {
     return <SkillSide project={project} open={skill} onOpen={onSkill} />;
+  }
+  if (tab === 'rules') {
+    return <RuleSide project={project} open={rule} onOpen={onRule} />;
   }
   if (!setup) return null;
 
@@ -72,7 +83,9 @@ export const SetupSide = ({
     try {
       await saveAgent.mutateAsync({ project, was: was.name, agent: changes });
       drafts.write(was, null);
-      if (changes.name) onSelect({ kind: 'agent', name: changes.name });
+      if (!changes.name) return;
+      agentDrafts.rename(project, was.name, changes.name);
+      onSelect({ kind: 'agent', name: changes.name });
     } catch {
       // The panel says what went wrong, and the changes stay.
     }
@@ -118,11 +131,13 @@ export const SetupSide = ({
               {
                 onSuccess: () => {
                   drafts.write(agent, null);
+                  agentDrafts.writeFile(project, agent.name, null);
                   onSelect(null);
                 },
               }
             )
           }
+          onOpen={() => onOpen(agent.name)}
           onAllSettings={selectNothing}
         />
       ) : step && route ? (

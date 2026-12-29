@@ -21,6 +21,7 @@ import './styles/comms.css';
 import './styles/setup.css';
 import './styles/team.css';
 import './styles/skills.css';
+import './styles/agent.css';
 import './styles/jobs.css';
 import './styles/usage.css';
 import './styles/jump.css';

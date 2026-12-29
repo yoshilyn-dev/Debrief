@@ -13,6 +13,7 @@ import { cleanEnv } from './cleanEnv';
 import { createInput } from './createInput';
 import { createProgram } from './createProgram';
 import { findProgram } from './findProgram';
+import { pickServers } from './pickServers';
 
 import {
   type CommandSchema,
@@ -141,5 +142,11 @@ export const createClaude = (track: Track) => {
     }));
   };
 
-  return { open, account, signIn, models, usage, commands };
+  /** Only names: the rest can have keys and addresses in it. Asks no model. */
+  const servers = async (cwd: string): Promise<string[]> => {
+    const all = await ask((q) => q.mcpServerStatus(), cwd);
+    return pickServers(all);
+  };
+
+  return { open, account, signIn, models, usage, commands, servers };
 };

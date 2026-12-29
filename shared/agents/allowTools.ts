@@ -1,4 +1,6 @@
-import type { AgentFormSchema } from '~shared/board';
+import type { AgentFormSchema } from '../board';
+
+import { isEqual } from './isEqual';
 
 type May = AgentFormSchema['may'];
 
@@ -31,4 +33,18 @@ export const writeMay = (tools: string[] | null, may: May) => {
     return had.length ? had : USUAL[group];
   });
   return [...chosen, ...others];
+};
+
+type Allowed = { may: May; tools: string[] | null; denied: string[] };
+
+/** What to change at the top of the file, so that the agent may do this. */
+export const listToolChanges = (
+  old: Allowed,
+  may: May
+): Record<string, string | null> => {
+  if (isEqual(old.may, may)) return {};
+  const tools = writeMay(old.tools, may)?.join(', ') ?? null;
+  // The list above says it all now, and this could still forbid it.
+  const isFree = old.denied.length > 0 && tools === null;
+  return { tools, ...(isFree && { disallowedTools: null }) };
 };

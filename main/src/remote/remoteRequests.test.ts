@@ -47,15 +47,21 @@ describe('createRemoteAnswer', () => {
   );
 
   it.each([
+    ...['saveAgentFile', 'listAgentVersions', 'keepAgentVersion'],
     ...['listSkills', 'readSkill', 'createSkill', 'saveSkill'],
     ...['pickSkillFolder', 'addSkill', 'removeSkill'],
     ...['listOnline', 'searchOnline', 'readOnline', 'addOnline'],
     ...['checkUpdates', 'readUpdate', 'applyUpdate', 'keepMine'],
     ...['restoreOld', 'linkSource'],
+    ...['listRules', 'readRule', 'createRule', 'saveRule', 'removeRule'],
+    ...['listRuleVersions', 'keepRuleVersion', 'countRuleMatches'],
+    ...['listMcpServers'],
   ])('never lets a phone use %s, also in a project you trust', async (name) => {
     expect(requestSchemas).toHaveProperty(name);
     const skill = { project: SHOP, scope: 'project', name: 'pixels' };
-    const payload = { ...skill, about: 'Hi', before: 'Hi', text: 'Hi' };
+    const rule = { path: 'AGENTS.md', patterns: ['src/**'] };
+    const texts = { about: 'Hi', before: 'Hi', text: 'Hi' };
+    const payload = { ...skill, ...rule, ...texts };
     expect(await ask(name, payload)).toHaveProperty('error');
     expect(answer).not.toHaveBeenCalled();
   });

@@ -41,12 +41,14 @@ import { createPush } from './remote/createPush';
 import { createRemote } from './remote/createRemote';
 import { createTailscale } from './remote/createTailscale';
 import { createRemoteAnswer } from './remote/remoteRequests';
+import { createRules } from './rules/createRules';
 import { createAskWeb } from './skills/askWeb';
 import { createGithub } from './skills/createGithub';
 import { createOnline } from './skills/createOnline';
 import { createRecords } from './skills/createRecords';
 import { createSkills } from './skills/createSkills';
 import { createSources } from './skills/createSources';
+import { createVersions } from './versions/createVersions';
 import { createTranscriber } from './voice/createTranscriber';
 
 const PAGE = 'app://office/index.html';
@@ -192,7 +194,8 @@ const start = async () => {
     appData: dirname(app.getPath('appData')),
   });
   const asks = createAsks();
-  const agents = createAgents(CLAUDE_FOLDER);
+  const versions = createVersions(app.getPath('userData'));
+  const agents = createAgents(CLAUDE_FOLDER, versions);
   const copies = createCopies();
   const setup = createSetup({ agents, copies, userFolder: CLAUDE_FOLDER });
   const records = createRecords(app.getPath('userData'));
@@ -200,6 +203,13 @@ const start = async () => {
     agents,
     setup,
     records,
+    userFolder: CLAUDE_FOLDER,
+    trash: shell.trashItem,
+  });
+  const rules = createRules({
+    agents,
+    setup,
+    versions,
     userFolder: CLAUDE_FOLDER,
     trash: shell.trashItem,
   });
@@ -222,6 +232,7 @@ const start = async () => {
     asks,
     agents,
     setup,
+    skills,
     copies,
     findChatEnd: history.findEnd,
     checkFolder: projects.check,
@@ -270,8 +281,10 @@ const start = async () => {
     changes: createChanges(),
     chats,
     asks,
+    agents,
     setup,
     skills,
+    rules,
     online,
     sources,
     boards,

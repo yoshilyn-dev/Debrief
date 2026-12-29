@@ -33,10 +33,15 @@ describe('createAnswer', () => {
   });
 
   it.each([
+    ...(['saveAgentFile', 'listAgentVersions'] as const),
+    ...(['keepAgentVersion'] as const),
     ...(['listSkills', 'readSkill', 'createSkill'] as const),
     ...(['pickSkillFolder', 'addSkill', 'removeSkill'] as const),
     ...(['addOnline', 'checkUpdates', 'readUpdate', 'applyUpdate'] as const),
     ...(['keepMine', 'restoreOld', 'linkSource'] as const),
+    ...(['listRules', 'readRule', 'createRule', 'saveRule'] as const),
+    ...(['removeRule', 'listRuleVersions', 'keepRuleVersion'] as const),
+    ...(['countRuleMatches', 'listMcpServers'] as const),
   ])('refuses %s in a project you do not trust', async (name) => {
     const refuse = async () => {
       throw new Error('Say you trust it.');
@@ -48,7 +53,9 @@ describe('createAnswer', () => {
     } as never);
     const skill = { project: 'C:\\shop', scope: 'project', name: 'pixels' };
     const link = { url: 'https://github.com/a/b', commit: 'a'.repeat(40) };
-    const all = { ...skill, ...link, about: 'Hi', text: 'Hi' };
+    const rule = { path: 'AGENTS.md', patterns: ['src/**'] };
+    const texts = { about: 'Hi', before: 'Hi', text: 'Hi' };
+    const all = { ...skill, ...link, ...rule, ...texts };
     const reply = await strict(name, all);
     expect(reply).toEqual({ error: { message: 'Say you trust it.' } });
   });

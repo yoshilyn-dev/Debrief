@@ -59,7 +59,7 @@ export const StepPanel = ({
           disabled={at === 0}
           onClick={() => move(-1)}
         >
-          Move left
+          Move earlier
         </button>
         <button
           type='button'
@@ -67,7 +67,7 @@ export const StepPanel = ({
           disabled={at === shown.length - 1}
           onClick={() => move(1)}
         >
-          Move right
+          Move later
         </button>
         <button type='button' className='button line' onClick={onAllSettings}>
           All settings

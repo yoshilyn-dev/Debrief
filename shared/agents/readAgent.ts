@@ -1,9 +1,11 @@
-import { readMay } from './allowTools';
-import { readFrontmatter } from './readFrontmatter';
-import { splitList } from './splitList';
+import type { AgentFormSchema } from '../board';
+import { effortSchema } from '../contract';
 
-import type { AgentFormSchema } from '~shared/board';
-import { effortSchema } from '~shared/contract';
+import { readMay } from './allowTools';
+import { readBody } from './readBody';
+import { readFrontmatter } from './readFrontmatter';
+import { readServers } from './servers';
+import { splitList } from './splitList';
 
 const READS = /\n*^Read first:\s*\n((?:- .+(?:\n|$))+)\s*$/m;
 
@@ -12,6 +14,8 @@ type Agent = AgentFormSchema & {
   tools: string[] | null;
   denied: string[];
   servers: string[];
+  /** Servers written in the file itself. Only their names. */
+  inline: string[];
   maxTurns: number | null;
 };
 
@@ -19,8 +23,7 @@ export const readAgent = (source: string): Agent => {
   const fields = readFrontmatter(source);
   const tools = fields.tools === undefined ? null : splitList(fields.tools);
   const denied = splitList(fields.disallowedTools);
-  const text = source.replaceAll('\r\n', '\n');
-  const body = text.replace(/^\uFEFF?---\n[\s\S]*?\n---[^\n]*\n?/, '').trim();
+  const body = readBody(source);
   const [list, files = ''] = body.match(READS) ?? [];
   return {
     name: fields.name ?? '',
@@ -36,9 +39,7 @@ export const readAgent = (source: string): Agent => {
     job: list ? body.slice(0, -list.length).trim() : body,
     tools: tools?.includes('*') ? null : tools,
     denied,
-    servers: splitList(fields.mcpServers).filter((name) =>
-      /^[a-z][\w.-]*$/i.test(name)
-    ),
+    ...readServers(source),
     maxTurns: Number.parseInt(fields.maxTurns ?? '', 10) || null,
   };
 };

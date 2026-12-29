@@ -1,4 +1,5 @@
 import {
+  type QueryClient,
   useMutation,
   useMutationState,
   useQuery,
@@ -148,3 +149,63 @@ export const useStartTeam = () =>
   useSetupChange((payload: RequestPayload<'startTeam'>) =>
     askOffice('startTeam', payload)
   );
+
+export const useAgentVersionsQuery = (project: string, name: string) =>
+  useQuery({
+    queryKey: ['agent-versions', project, name],
+    queryFn: () => askOffice('listAgentVersions', { project, name }),
+    // A new agent can get the name of one that is gone.
+    gcTime: 0,
+  });
+
+const refreshAgent = (client: QueryClient, project: string, name: string) =>
+  Promise.all(
+    [
+      ['setup', project],
+      ['board', project],
+      // It says who uses each skill.
+      ['skills', project],
+      ['agent-versions', project, name],
+    ].map((queryKey) => client.invalidateQueries({ queryKey }))
+  );
+
+type FileVariables = Omit<RequestPayload<'saveAgentFile'>, 'project'>;
+
+/** Its result has what is on the `disk` now, when that is why it stopped. */
+export const useSaveAgentFile = (
+  project: string,
+  onRename: (was: string, name: string) => void
+) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: ['agentFile', project],
+    scope: { id: 'agents' },
+    mutationFn: (file: FileVariables) =>
+      askOffice('saveAgentFile', { project, ...file }),
+    // Here and not at the call, so it also happens when you left the page.
+    onSuccess: async (reply, { name }) => {
+      await refreshAgent(client, project, reply.saved ? reply.name : name);
+      if (!reply.saved) return;
+      const isRenamed = reply.name !== name;
+      if (isRenamed) onRename(name, reply.name);
+      agentDrafts.writeFile(project, name, null);
+      if (isRenamed) agentDrafts.rename(project, name, reply.name);
+    },
+    onError: (_, { name }) => refreshAgent(client, project, name),
+  });
+};
+
+/** Keeps your text as a version, and goes on with the file as it is. */
+export const useDropAgentFile = (project: string) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: ['agentFile', project],
+    scope: { id: 'agents' },
+    mutationFn: (kept: { name: string; text: string }) =>
+      askOffice('keepAgentVersion', { project, ...kept }),
+    onSuccess: async (_, { name }) => {
+      await refreshAgent(client, project, name);
+      agentDrafts.writeFile(project, name, null);
+    },
+  });
+};

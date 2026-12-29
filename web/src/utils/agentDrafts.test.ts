@@ -50,4 +50,56 @@ describe('agentDrafts', () => {
     agentDrafts.write('p', agent, null);
     expect(listener).toHaveBeenCalledTimes(1);
   });
+  it('keeps the text of a file apart, and only while it is changed', () => {
+    const draft = { before: 'old', text: 'new' };
+    agentDrafts.write('p', agent, { ...agent, job: 'Test.' });
+    agentDrafts.writeFile('p', 'bob', draft);
+    expect(agentDrafts.readFile('p', 'bob')).toEqual(draft);
+    expect(agentDrafts.readFile('other', 'bob')).toBeNull();
+    agentDrafts.writeFile('p', 'bob', { before: 'old', text: 'old' });
+    expect(agentDrafts.readFile('p', 'bob')).toBeNull();
+    expect(read()).toEqual({ job: 'Test.' });
+  });
+  it('gives both drafts to the new name', () => {
+    const draft = { before: 'old', text: 'new' };
+    agentDrafts.write('p', agent, { ...agent, job: 'Test.' });
+    agentDrafts.writeFile('p', 'bob', draft);
+    agentDrafts.rename('p', 'bob', 'ann');
+    expect(read()).toBeNull();
+    expect(agentDrafts.readFile('p', 'bob')).toBeNull();
+    expect(read({ ...agent, name: 'ann' })).toEqual({ job: 'Test.' });
+    expect(agentDrafts.readFile('p', 'ann')).toEqual(draft);
+  });
+  it('takes a change of "Read first" along, so a draft can still be saved', () => {
+    const path = '.claude/rules/a.md';
+    const old = { name: 'bob', source: '---\nname: bob\n---\n\nBuild.\n' };
+    const now = {
+      name: 'bob',
+      source: `${old.source}\nRead first:\n- ${path}\n`,
+    };
+    agentDrafts.write('p', agent, { ...agent, reads: ['b.md'] });
+    const text = old.source.replace('Build', 'Test');
+    agentDrafts.writeFile('p', 'bob', { before: old.source, text });
+
+    agentDrafts.followReads('p', old, now, { path, isOff: false });
+    expect(read()).toEqual({ reads: ['b.md', path] });
+    expect(agentDrafts.readFile('p', 'bob')).toEqual({
+      before: now.source,
+      text: now.source.replace('Build', 'Test'),
+    });
+
+    agentDrafts.followReads('p', now, old, { path, isOff: true });
+    expect(read()).toEqual({ reads: ['b.md'] });
+    expect(agentDrafts.readFile('p', 'bob')).toEqual({
+      before: old.source,
+      text,
+    });
+  });
+  it('still asks when the file changed before that', () => {
+    const was = { name: 'bob', source: 'disk' };
+    const now = { name: 'bob', source: 'disk 2' };
+    agentDrafts.writeFile('p', 'bob', { before: 'older', text: 'mine' });
+    agentDrafts.followReads('p', was, now, { path: 'a.md', isOff: true });
+    expect(agentDrafts.readFile('p', 'bob')?.before).toBe('older');
+  });
 });

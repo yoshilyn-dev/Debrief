@@ -9,10 +9,14 @@ import {
 } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
-import { readAgent } from './readAgent';
-import { USUAL_TEAM } from './usualTeam';
-import { writeAgent } from './writeAgent';
+import type { createVersions } from '../versions/createVersions';
 
+import { USUAL_TEAM } from './usualTeam';
+
+import { checkAgentFile } from '~shared/agents/checkAgentFile';
+import { followDescription } from '~shared/agents/followDescription';
+import { readAgent } from '~shared/agents/readAgent';
+import { writeAgent } from '~shared/agents/writeAgent';
 import {
   type AgentFormSchema,
   type AgentSchema,
@@ -21,6 +25,7 @@ import {
   type BlockSchema,
   type FlowSchema,
 } from '~shared/board';
+import type { RequestPayload, RequestResult } from '~shared/contract';
 
 type Team = Pick<FlowSchema, 'mascots'> & { places: BlockSchema[] };
 
@@ -30,7 +35,11 @@ const save = async (path: string, text: string) => {
   await rename(`${path}.new`, path);
 };
 
-export const createAgents = (userFolder: string) => {
+export const createAgents = (
+  userFolder: string,
+  /** Gets the old text of each file that changes. */
+  versions?: ReturnType<typeof createVersions>
+) => {
   const readFolder = async (
     folder: string,
     scope: AgentSchema['scope']
@@ -41,7 +50,7 @@ export const createAgents = (userFolder: string) => {
       paths.map(async (file) => {
         const path = join(folder, file);
         const source = await readFile(path, 'utf8');
-        const { tools, denied, servers, maxTurns, ...agent } =
+        const { tools, denied, servers, inline, maxTurns, ...agent } =
           readAgent(source);
         return { ...agent, scope, source, path };
       })
@@ -67,6 +76,23 @@ export const createAgents = (userFolder: string) => {
     throw new Error(`There is no agent called ${name} in this project.`);
   };
 
+  /** A file named after its agent gets the new name too. */
+  const replace = async (old: AgentSchema, name: string, text: string) => {
+    const isNamedAfter = basename(old.path) === `${old.name}.md`;
+    const path = isNamedAfter
+      ? join(dirname(old.path), `${name}.md`)
+      : old.path;
+    const isMoved = path !== old.path;
+    if (isMoved && existsSync(path)) {
+      throw new Error(`${path} is already there.`);
+    }
+    if (text !== old.source) await versions?.keep(old.path, old.source);
+    await save(path, text);
+    if (!isMoved) return;
+    await rm(old.path);
+    await versions?.move(old.path, path);
+  };
+
   const saveOne = async (
     project: string,
     change: Partial<AgentFormSchema>,
@@ -82,19 +108,34 @@ export const createAgents = (userFolder: string) => {
     if (!old) {
       const path = join(project, '.claude', 'agents', `${form.name}.md`);
       if (existsSync(path)) throw new Error(`${path} is already there.`);
+      // An older agent in this place can have left its versions.
+      await versions?.forget(path);
       return save(path, writeAgent('', form));
     }
-    const text = writeAgent(old.source, form);
-    const isNamedAfter = basename(old.path) === `${was}.md`;
-    const path = isNamedAfter
-      ? join(dirname(old.path), `${form.name}.md`)
-      : old.path;
-    if (path !== old.path && existsSync(path)) {
-      throw new Error(`${path} is already there.`);
-    }
-    await save(path, text);
-    if (path !== old.path) await rm(old.path);
+    await replace(old, form.name, writeAgent(old.source, form));
   };
+
+  const saveFile = async (
+    payload: RequestPayload<'saveAgentFile'>
+  ): Promise<RequestResult['saveAgentFile']> => {
+    const { project, name, before, text } = payload;
+    const all = await list(project);
+    const old = await find(project, name);
+    if (old.source !== before) return { saved: false, disk: old.source };
+    if (text === before) return { saved: true, name };
+    const others = all.map((each) => each.name).filter((one) => one !== name);
+    const problem = checkAgentFile(text, others);
+    if (problem) throw new Error(problem);
+    const next = readAgent(text).name;
+    await replace(old, next, followDescription(before, text));
+    return { saved: true, name: next };
+  };
+
+  const listVersions = async (project: string, name: string) =>
+    versions?.list((await find(project, name)).path) ?? [];
+
+  const keepVersion = async (project: string, name: string, text: string) =>
+    versions?.keep((await find(project, name)).path, text);
 
   const remove = async (project: string, name: string) => {
     const { path, scope } = await find(project, name);
@@ -102,6 +143,7 @@ export const createAgents = (userFolder: string) => {
       throw new Error('Every project uses this agent, so it stays.');
     }
     await rm(path);
+    await versions?.forget(path);
   };
 
   const startTeam = async (project: string): Promise<Team> => {
@@ -117,5 +159,8 @@ export const createAgents = (userFolder: string) => {
     return team;
   };
 
-  return { list, find, save: saveOne, remove, startTeam };
+  return {
+    ...{ list, find, save: saveOne, saveFile, remove, startTeam },
+    ...{ listVersions, keepVersion },
+  };
 };

@@ -136,18 +136,15 @@
 .team-end p {
   font-weight: 600;
 }
-.team-end small,
-.bench p {
+.team-end small {
   color: var(--on-quiet);
 }
-.team-step h3,
-.bench h3 {
+.team-step h3 {
   color: var(--on-quiet);
   font-weight: 600;
   font-size: 15px;
 }
-.team-step.over,
-.bench.over {
+.team-step.over {
   background: #1d1d1d;
   box-shadow: 0 0 0 2px var(--on);
 }
@@ -341,6 +338,14 @@
   padding: 12px 26px 10px;
   background: #121212;
   border-top: 1px solid #2a2a2a;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+/* Inside, because the shelf goes to the edges of the page. */
+.shelf.over {
+  background: #1d1d1d;
+  box-shadow: inset 0 0 0 2px var(--on);
 }
 .shelf-head {
   display: flex;
@@ -361,6 +366,7 @@
 .shelf-head input {
   flex: 0 1 220px;
   min-width: 110px;
+  margin-left: auto;
   padding: 7px 12px 8px;
   border: 0;
   border-radius: 9px;
@@ -470,29 +476,59 @@
   display: none;
 }
 
-.bench {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  min-height: 74px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  background: #141414;
-  border-radius: 14px;
-  transition:
-    background-color 0.15s,
-    box-shadow 0.15s;
+/* Four steps and Done no longer fit beside each other, so each gets a row. */
+@container (max-width: 1150px) {
+  .team-steps {
+    flex-direction: column;
+    overflow-x: visible;
+  }
+  .team-steps .team-step {
+    display: grid;
+    flex: none;
+    grid-template: auto 1fr / 210px minmax(0, 1fr);
+    column-gap: 18px;
+    width: auto;
+    min-height: 0;
+    padding: 8px 10px 8px 14px;
+  }
+  .team-step > :where(header, .step-kind, h3) {
+    grid-column: 1;
+  }
+  .team-step .step-kind {
+    margin-bottom: 0;
+  }
+  .team-step > :where(.team-crew, .step-hint) {
+    grid-area: 1 / 2 / 3;
+    align-self: center;
+  }
+  .team-step .step-hint {
+    margin: 0;
+    padding: 8px 0;
+    text-align: left;
+  }
+  .team-crew {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  }
+  .step-share {
+    grid-column: 2;
+    margin: 0;
+    padding: 6px 0 0;
+  }
+  .team-end > :where(p, small) {
+    grid-column: 2;
+  }
+  .team-end p {
+    grid-row: 1;
+  }
+  .add-step {
+    width: auto;
+    height: 30px;
+  }
+  .add-step .picker {
+    width: 24px;
+    height: 24px;
+  }
 }
-.bench .agent-card {
-  width: auto;
-  max-width: 100%;
-  padding-right: 14px;
-}
-.bench .agent-card small {
-  max-width: 150px;
-}
-
 @container (max-width: 960px) {
   .route-bar {
     padding: 4px 18px 10px;
@@ -508,15 +544,15 @@
     padding: 2px 18px 6px;
     scroll-padding: 0 18px;
   }
-  .add-step {
-    width: 34px;
-  }
-  .team-step {
-    flex-basis: 178px;
-    width: 178px;
-  }
 }
 @container (max-width: 700px) {
+  .team-steps .team-step {
+    grid-template-columns: 150px minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .team-crew {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  }
   .shelf-head {
     flex-wrap: wrap;
   }
@@ -569,7 +605,7 @@
     animation: none;
   }
   .team-step,
-  .bench,
+  .shelf,
   .agent-card,
   .setup :where(.tabs) > button,
   .shelf li {

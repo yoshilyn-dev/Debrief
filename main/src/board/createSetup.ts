@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { createAgents } from '../agents/createAgents';
 import type { createCopies } from '../copies/createCopies';
 import { createStore } from '../createStore';
+import { listRuleFiles, RULES } from '../rules/listRuleFiles';
 import { listSkills } from '../skills/listSkills';
 
 import { FIRST_LIMITS, upgradeFlow, wireUp } from './upgradeFlow';
@@ -16,6 +17,7 @@ import {
   type RouteSchema,
   type SetupSchema,
 } from '~shared/board';
+import type { RequestPayload } from '~shared/contract';
 import { cutCircles } from '~shared/routes/cutCircles';
 import { draftRoute } from '~shared/routes/draftRoute';
 import { removeBlock } from '~shared/routes/removeBlock';
@@ -38,7 +40,7 @@ const FIRST_FLOW: FlowSchema = {
   pauseAt: 80,
   bring: [],
 };
-const TEXTS = ['', '.claude/rules', 'docs'];
+const TEXTS = ['', RULES, 'docs'];
 
 type Props = {
   agents: ReturnType<typeof createAgents>;
@@ -55,7 +57,7 @@ const listTexts = async (project: string) => {
         .map((file) => (folder ? `${folder}/${file}` : file));
     })
   );
-  return lists.flat();
+  return [...new Set([...lists.flat(), ...(await listRuleFiles(project))])];
 };
 
 export const createSetup = ({ agents, copies, userFolder }: Props) => {
@@ -118,15 +120,13 @@ export const createSetup = ({ agents, copies, userFolder }: Props) => {
     await saveFlow(project, { ...flow, steps, routes, mascots });
   };
 
-  const saveAgent = async (
+  /** The flow is from before, as `readFlow` leaves out unknown agents. */
+  const renameIn = async (
     project: string,
-    form: Parameters<typeof agents.save>[1],
-    was?: string
+    flow: FlowSchema,
+    was: string,
+    name: string
   ) => {
-    const flow = await readFlow(project);
-    await agents.save(project, form, was);
-    const name = form.name ?? was;
-    if (!was || !name || was === name) return;
     const { [was]: mascot, ...mascots } = flow.mascots;
     if (mascot) mascots[name] = mascot;
     const rename = (route: RouteSchema): RouteSchema => {
@@ -147,6 +147,28 @@ export const createSetup = ({ agents, copies, userFolder }: Props) => {
     await saveFlow(project, { ...flow, routes, mascots });
   };
 
+  const saveAgent = async (
+    project: string,
+    form: Parameters<typeof agents.save>[1],
+    was?: string
+  ) => {
+    const flow = await readFlow(project);
+    await agents.save(project, form, was);
+    const name = form.name ?? was;
+    if (!was || !name || was === name) return;
+    await renameIn(project, flow, was, name);
+  };
+
+  const saveAgentFile = async (file: RequestPayload<'saveAgentFile'>) => {
+    const { project, name } = file;
+    const flow = await readFlow(project);
+    const reply = await agents.saveFile(file);
+    if (reply.saved && reply.name !== name) {
+      await renameIn(project, flow, name, reply.name);
+    }
+    return reply;
+  };
+
   /** Otherwise the next agent with that name would get its looks. */
   const removeAgent = async (project: string, name: string) => {
     await agents.remove(project, name);
@@ -155,5 +177,8 @@ export const createSetup = ({ agents, copies, userFolder }: Props) => {
     await saveFlow(project, { ...flow, mascots });
   };
 
-  return { read, readFlow, saveFlow, startTeam, saveAgent, removeAgent };
+  return {
+    ...{ read, readFlow, saveFlow, startTeam },
+    ...{ saveAgent, saveAgentFile, removeAgent },
+  };
 };

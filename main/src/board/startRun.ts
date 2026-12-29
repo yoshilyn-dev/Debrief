@@ -8,7 +8,6 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 
-import { readAgent } from '../agents/readAgent';
 import type { createAsks } from '../chats/createAsks';
 import { readMessage } from '../chats/readMessage';
 import type { createClaude } from '../claude/createClaude';
@@ -25,6 +24,8 @@ import {
   toOutputFormat,
 } from './results';
 
+import { MOST_TURNS } from '~shared/agents/mostTurns';
+import { readAgent } from '~shared/agents/readAgent';
 import type { AgentSchema } from '~shared/board';
 import type { AskSchema } from '~shared/contract';
 
@@ -38,6 +39,8 @@ type Props = {
   claude: Pick<ReturnType<typeof createClaude>, 'open'>;
   asks: Pick<ReturnType<typeof createAsks>, 'listen'>;
   agent: AgentSchema;
+  /** The text of its skills. */
+  skills: string;
   job: Job;
   ways: Way[];
   place: { folder: string; root: string; copy: string; mayCommit: boolean };
@@ -61,25 +64,33 @@ type Props = {
 const SEND = 'mcp__office__send_message';
 const MARK = 'mcp__office__mark_check';
 const PATIENCE = 4000;
-const MOST_TURNS = 60;
 const CHANGES =
   /^(Edit|Write|NotebookEdit|Bash|PowerShell|Monitor|Task|Agent|mcp__)/;
 
 const ONLY_READS =
   'You only choose here, so nothing may change. Look at the files with the Read tool.';
 
-const describeAgent = ({ source, description }: AgentSchema, own: string[]) => {
-  const agent = readAgent(source);
-  const { job, reads, tools, denied, skills, servers } = agent;
+const SKILLS =
+  'These are your skills, already loaded. Follow them in all you do here. Where they differ from your job above, your job wins.';
+
+const describeAgent = (
+  { source, description }: AgentSchema,
+  skills: string,
+  own: string[]
+) => {
+  const { job, reads, tools, denied, servers } = readAgent(source);
   const files = reads.map((path) => `- ${path}`).join('\n');
   return {
     description,
-    prompt: [job, files && `Read first:\n${files}`]
+    prompt: [
+      job,
+      skills && `${SKILLS}\n\n${skills}`,
+      files && `Read first:\n${files}`,
+    ]
       .filter(Boolean)
       .join('\n\n'),
     ...(tools && { tools: [...tools, 'AskUserQuestion', ...own] }),
     ...(denied.length && { disallowedTools: denied }),
-    ...(skills.length && { skills }),
     ...(servers.length && { mcpServers: servers }),
   };
 };
@@ -161,7 +172,7 @@ export const startRun = (props: Props) => {
   const options: Options = {
     cwd: folder,
     agent: agent.name,
-    agents: { [agent.name]: describeAgent(agent, own) },
+    agents: { [agent.name]: describeAgent(agent, props.skills, own) },
     ...(agent.model !== 'inherit' && { model: agent.model }),
     ...(agent.effort && { effort: agent.effort }),
     // Inside the agent, it would only count for helpers.

@@ -3,8 +3,6 @@ import { basename, dirname, join } from 'node:path';
 
 import { z } from 'zod';
 
-import { readFrontmatter } from '../agents/readFrontmatter';
-
 import type { createAskWeb } from './askWeb';
 import { type createGithub, isCommit } from './createGithub';
 import type { createRecords } from './createRecords';
@@ -17,6 +15,7 @@ import { MOST_TEXT, toText } from './readFolder';
 import { type Link, readLink, WHOLE_REPO, writeLink } from './readLink';
 import { type Repo, readVersion } from './readVersion';
 
+import { readFrontmatter } from '~shared/agents/readFrontmatter';
 import type { OnlineReadSchema, OnlineSkillSchema } from '~shared/contract';
 
 const ANTHROPIC = 'https://github.com/anthropics/skills';

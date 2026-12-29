@@ -1,5 +1,4 @@
-import { readFrontmatter } from '../agents/readFrontmatter';
-
+import { readFrontmatter } from '~shared/agents/readFrontmatter';
 import type { SkillDetailSchema } from '~shared/contract';
 
 const HEAD = /^\uFEFF?---[^\n]*\n([\s\S]*?)(\n---|$)/;

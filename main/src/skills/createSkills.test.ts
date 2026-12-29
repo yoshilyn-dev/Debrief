@@ -14,11 +14,12 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createAgents } from '../agents/createAgents';
-import { readFrontmatter } from '../agents/readFrontmatter';
 import { createSetup } from '../board/createSetup';
 import { createCopies } from '../copies/createCopies';
 
 import { createSkills } from './createSkills';
+
+import { readFrontmatter } from '~shared/agents/readFrontmatter';
 
 let root: string;
 let project: string;
@@ -259,6 +260,58 @@ describe('createSkills', () => {
       }
       const other = { project, scope: 'project', name: 'PIXELS' } as const;
       await expect(skills.read(other)).rejects.toThrow('There is no skill');
+    });
+  });
+
+  describe('write', () => {
+    it('gives the text without its top part, and where it is', async () => {
+      writeSkill(join(own, 'pixels'));
+      write(join(yours, 'plain', 'SKILL.md'), 'Be short.\r\nAlways.\r\n');
+      const names = ['plain', 'pixels'];
+      expect(await skills.write(project, project, names)).toEqual({
+        text: [
+          `# Skill: plain\nBase directory for this skill: ${join(yours, 'plain')}`,
+          'Be short.\nAlways.',
+          `# Skill: pixels\nBase directory for this skill: ${join(own, 'pixels')}`,
+          'Hi',
+        ].join('\n\n'),
+        missed: [],
+      });
+      expect(await skills.write(project, project, [])).toEqual({
+        ...{ text: '', missed: [] },
+      });
+    });
+
+    it('takes yours when both folders have it', async () => {
+      write(join(own, 'pixels', 'SKILL.md'), 'From the project');
+      write(join(yours, 'pixels', 'SKILL.md'), 'From you');
+      const { text } = await skills.write(project, project, ['pixels']);
+      expect(text).toContain('From you');
+      expect(text).not.toContain('From the project');
+    });
+
+    it('names the folder in the copy when the skill is there too', async () => {
+      const copy = join(root, 'copy');
+      writeSkill(join(own, 'pixels'));
+      writeSkill(join(own, 'new'));
+      writeSkill(join(copy, '.claude', 'skills', 'pixels'));
+      const { text } = await skills.write(project, copy, ['pixels', 'new']);
+      expect(text).toContain(join(copy, '.claude', 'skills', 'pixels'));
+      expect(text).toContain(join(own, 'new'));
+    });
+
+    it('says which ones it could not read', async () => {
+      const outside = join(root, 'outside');
+      writeSkill(outside);
+      writeSkill(join(own, 'fine'));
+      write(join(own, 'big', 'SKILL.md'), 'a'.repeat(200 * 1024 + 1));
+      write(join(own, 'bytes', 'SKILL.md'), Buffer.from([0, 1]));
+      write(join(own, 'empty', 'a.md'), 'Hi');
+      symlinkSync(outside, join(own, 'linked'), 'junction');
+      const missed = ['big', 'bytes', 'empty', 'linked', '..', 'gone'];
+      const got = await skills.write(project, project, ['fine', ...missed]);
+      expect(got.missed).toEqual(missed);
+      expect(got.text).toMatch(/^# Skill: fine\n.*\n\nHi$/);
     });
   });
 

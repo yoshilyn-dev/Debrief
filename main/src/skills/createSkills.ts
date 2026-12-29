@@ -3,7 +3,6 @@ import { cp, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import type { createAgents } from '../agents/createAgents';
-import { splitList } from '../agents/splitList';
 import type { createSetup } from '../board/createSetup';
 import { isInside, isSame } from '../isInside';
 
@@ -19,6 +18,8 @@ import {
   readText,
 } from './readFolder';
 
+import { readBody } from '~shared/agents/readBody';
+import { splitList } from '~shared/agents/splitList';
 import {
   MAX_SKILL_ABOUT,
   MAX_SKILL_TEXT,
@@ -106,6 +107,13 @@ const findAll = async (folder: string, scope: SkillScope): Promise<Found[]> => {
   return all.filter((each) => each !== null);
 };
 
+const pickUsed = (same: Found[]) =>
+  same.find(({ isSkill }) => isSkill) ?? same[0];
+
+const isSkillFolder = async (path: string) =>
+  (await findKind(path)) === 'folder' &&
+  (await findKind(join(path, 'SKILL.md'))) === 'file';
+
 export const createSkills = (props: Props) => {
   const { agents, setup, userFolder, records, trash } = props;
   const yours = join(userFolder, 'skills');
@@ -148,7 +156,7 @@ export const createSkills = (props: Props) => {
     const names = [...new Set(all.map(({ name }) => name))].sort();
     return names.flatMap((name) => {
       const same = all.filter((each) => each.name === name);
-      const used = same.find(({ isSkill }) => isSkill) ?? same[0];
+      const used = pickUsed(same);
       const users = team
         .filter(({ skills }) => skills.includes(name))
         .map((agent) => agent.name);
@@ -161,6 +169,32 @@ export const createSkills = (props: Props) => {
         };
       });
     });
+  };
+
+  /**
+   * Claude Code gives the text of a skill only to helpers, and a run is none.
+   * `folder` is where the run works, which can be a copy of the project.
+   */
+  const write = async (project: string, folder: string, names: string[]) => {
+    const all = names.length ? await findBoth(project) : [];
+    const writeOne = async (name: string) => {
+      const used = pickUsed(all.filter((each) => each.name === name));
+      if (!used || !(await isSkillFolder(used.path))) return null;
+      const text = await readText(join(used.path, 'SKILL.md'));
+      if (text === null) return null;
+      // Commands may not leave the copy, so its scripts have to be in there.
+      const near = join(folder, '.claude', 'skills', name);
+      const isNear = used.scope === 'project' && (await isSkillFolder(near));
+      const base = isNear ? near : used.path;
+      return `# Skill: ${name}\nBase directory for this skill: ${base}\n\n${readBody(text)}`;
+    };
+    const texts = await Promise.all(
+      names.map((name) => writeOne(name).catch(() => null))
+    );
+    return {
+      text: texts.filter(Boolean).join('\n\n'),
+      missed: names.filter((_, index) => !texts[index]),
+    };
   };
 
   const find = async ({
@@ -408,6 +442,7 @@ export const createSkills = (props: Props) => {
     list: async (project: string): Promise<SkillSchema[]> =>
       (await list(project)).map(({ found: _, ...skill }) => skill),
     read,
+    write,
     create,
     save,
     pick,

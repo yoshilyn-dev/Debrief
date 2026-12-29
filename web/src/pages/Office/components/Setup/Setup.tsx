@@ -1,13 +1,19 @@
 import { type KeyboardEvent, useEffect, useState } from 'react';
 
 import { RouteBar } from './components/RouteBar/RouteBar';
-import { SetupTabs } from './components/SetupTabs/SetupTabs';
+import { Rules } from './components/Rules/Rules';
 import { Skills } from './components/Skills/Skills';
 import { Team } from './components/Team/Team';
 
 import { Problem } from '~/components/Problem/Problem';
+import { Tabs } from '~/components/Tabs/Tabs';
 import { NEW_AGENT } from '~/constants/agents';
-import type { OpenSkill, SetupTab } from '~/constants/setupTabs';
+import {
+  type OpenRule,
+  type OpenSkill,
+  SETUP_TABS,
+  type SetupTab,
+} from '~/constants/setupTabs';
 import {
   useFlowError,
   useGiveSkill,
@@ -38,10 +44,12 @@ type Props = {
   open: string | undefined;
   selected: SetupSelected;
   skill: OpenSkill;
+  rule: OpenRule;
   onTab: (tab: SetupTab) => void;
   onOpen: (route: string) => void;
   onSelect: (selected: SetupSelected) => void;
   onSkill: (skill: OpenSkill) => void;
+  onRule: (rule: OpenRule) => void;
 };
 
 export const Setup = ({
@@ -50,10 +58,12 @@ export const Setup = ({
   open,
   selected: chosen,
   skill,
+  rule,
   onTab,
   onOpen,
   onSelect,
   onSkill,
+  onRule,
 }: Props) => {
   const { data: setup, ...query } = useSetupQuery(project);
   const saveFlow = useSaveFlow(project);
@@ -68,7 +78,15 @@ export const Setup = ({
     return () => clearTimeout(timer);
   }, [said]);
 
-  const tabs = <SetupTabs tab={tab} onTab={onTab} />;
+  const tabs = (
+    <Tabs
+      label='Setup'
+      className='tabs setup-tabs'
+      tabs={SETUP_TABS}
+      tab={tab}
+      onTab={onTab}
+    />
+  );
   if (tab === 'skills') {
     return (
       <section
@@ -87,6 +105,14 @@ export const Setup = ({
           open={skill}
           onOpen={onSkill}
         />
+      </section>
+    );
+  }
+  if (tab === 'rules') {
+    return (
+      <section className='board-page setup agent-page' aria-label='Setup'>
+        {tabs}
+        <Rules project={project} setup={setup} open={rule} onOpen={onRule} />
       </section>
     );
   }

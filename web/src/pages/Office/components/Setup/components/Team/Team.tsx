@@ -62,7 +62,6 @@ export const Team = ({
   const steps = listRouteSteps(route, flow.steps);
   const findPlace = (agent: string) =>
     route.blocks.find((block) => block.agent === agent)?.step ?? null;
-  const bench = agents.filter(({ name }) => !findPlace(name));
 
   const putAgent = (agent: string, to: string | null, from: string | null) => {
     onSelect({ kind: 'agent', name: agent });
@@ -106,7 +105,7 @@ export const Team = ({
       .filter((one) => one.id !== route.id)
       .map(({ name }) => name);
 
-  const renderAgent = (agent: string, step: string | null) => {
+  const renderAgent = (agent: string, step: string) => {
     const isSelected = selected?.kind === 'agent' && selected.name === agent;
     const { card, over } = held ?? {};
     const isHeld = card?.kind === 'agent' && card.agent === agent;
@@ -117,7 +116,7 @@ export const Team = ({
         agent={agent}
         mascot={chooseMascot(agent, flow)}
         skills={agents.find(({ name }) => name === agent)?.skills ?? []}
-        about={step ? `works on ${nameStep(step, steps)}` : 'not used here'}
+        about={`works on ${nameStep(step, steps)}`}
         selected={isSelected}
         state={isHeld ? 'held' : isOver ? 'over' : got === agent ? 'got' : ''}
         onClick={() =>
@@ -188,21 +187,13 @@ export const Team = ({
             </small>
           </section>
         </div>
-        <section
-          className={`bench${isOverStep('') ? ' over' : ''}`}
-          data-step=''
-          aria-label='Not used here'
-        >
-          <h3>Not used here</h3>
-          {bench.map(({ name }) => renderAgent(name, null))}
-          {!bench.length && <p>Everybody works in this workflow.</p>}
-        </section>
       </div>
       <Shelf
         setup={setup}
         route={route}
         steps={steps}
         follow={follow}
+        isOver={isOverStep('')}
         isHiring={isHiring}
         onHire={onHire}
         onAgent={(agent, to) => putAgent(agent, to, findPlace(agent))}

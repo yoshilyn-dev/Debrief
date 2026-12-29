@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import { z } from 'zod';
 
+import type { createAgents } from './agents/createAgents';
 import type { createBoards } from './board/createBoards';
 import type { createSetup } from './board/createSetup';
 import type { createAsks } from './chats/createAsks';
@@ -16,6 +17,9 @@ import type { createChanges } from './projects/createChanges';
 import type { createProjects } from './projects/createProjects';
 import { findRepos } from './projects/findRepos';
 import type { createRemote } from './remote/createRemote';
+import { countMatches } from './rules/countMatches';
+import type { createRules } from './rules/createRules';
+import { listFiles } from './rules/listFiles';
 import type { createOnline } from './skills/createOnline';
 import type { createSkills } from './skills/createSkills';
 import type { createSources } from './skills/createSources';
@@ -44,8 +48,10 @@ type Props = {
   changes: ReturnType<typeof createChanges>;
   chats: ReturnType<typeof createChats>;
   asks: ReturnType<typeof createAsks>;
+  agents: ReturnType<typeof createAgents>;
   setup: ReturnType<typeof createSetup>;
   skills: ReturnType<typeof createSkills>;
+  rules: ReturnType<typeof createRules>;
   online: ReturnType<typeof createOnline>;
   sources: ReturnType<typeof createSources>;
   boards: ReturnType<typeof createBoards>;
@@ -74,13 +80,16 @@ const nothing = async (work: unknown) => {
 /** Answers the window and paired phones. A phone may ask for less. */
 export const createAnswer = (props: Props) => {
   const { claude, history, projects, chats, transcribe, remote } = props;
-  const { changes, asks, setup, skills, boards, jobs } = props;
-  const { terminals, notices, online, sources } = props;
-  const setUp = async (project: string, work: () => Promise<unknown>) => {
+  const { changes, asks, agents, setup, skills, boards, jobs } = props;
+  const { terminals, notices, online, sources, rules } = props;
+  const refreshAfter = async <T>(project: string, work: () => Promise<T>) => {
     await projects.check(project);
-    await work();
-    return nothing(boards.refresh(project));
+    const result = await work();
+    await boards.refresh(project);
+    return result;
   };
+  const setUp = (project: string, work: () => Promise<unknown>) =>
+    nothing(refreshAfter(project, work));
   const readUsage = createUsage({
     folder: join(CLAUDE_FOLDER, 'projects'),
     askLimits: claude.usage,
@@ -150,6 +159,16 @@ export const createAnswer = (props: Props) => {
       setUp(project, () => setup.saveAgent(project, agent, was)),
     deleteAgent: ({ project, name }) =>
       setUp(project, () => setup.removeAgent(project, name)),
+    saveAgentFile: (file) =>
+      refreshAfter(file.project, () => setup.saveAgentFile(file)),
+    listAgentVersions: async ({ project, name }) => {
+      await projects.check(project);
+      return agents.listVersions(project, name);
+    },
+    keepAgentVersion: async ({ project, name, text }) => {
+      await projects.check(project);
+      return nothing(agents.keepVersion(project, name, text));
+    },
     startTeam: ({ project }) => setUp(project, () => setup.startTeam(project)),
 
     listSkills: async ({ project }) => {
@@ -169,6 +188,36 @@ export const createAnswer = (props: Props) => {
     },
     addSkill: ({ project }) => setUp(project, () => skills.add(project)),
     removeSkill: (skill) => setUp(skill.project, () => skills.remove(skill)),
+
+    listRules: async ({ project }) => {
+      await projects.check(project);
+      return rules.list(project);
+    },
+    readRule: async ({ project, path }) => {
+      await projects.check(project);
+      return rules.read(project, path);
+    },
+    createRule: ({ project, name }) =>
+      refreshAfter(project, () => rules.create(project, name)),
+    saveRule: (rule) => refreshAfter(rule.project, () => rules.save(rule)),
+    removeRule: ({ project, path }) =>
+      setUp(project, () => rules.remove(project, path)),
+    listRuleVersions: async ({ project, path }) => {
+      await projects.check(project);
+      return rules.listVersions(project, path);
+    },
+    keepRuleVersion: async ({ project, path, text }) => {
+      await projects.check(project);
+      return nothing(rules.keepVersion(project, path, text));
+    },
+    countRuleMatches: async ({ project, patterns }) => {
+      await projects.check(project);
+      return countMatches(await listFiles(project), patterns);
+    },
+    listMcpServers: async ({ project }) => {
+      await projects.check(project);
+      return claude.servers(project);
+    },
 
     listOnline: () => online.list(),
     searchOnline: ({ query }) => online.search(query),

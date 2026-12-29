@@ -3,7 +3,7 @@ import { splitComment } from './splitComment';
 const HEAD = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/;
 const BLOCK = /^[|>][+-]?$/;
 
-const unquote = (value: string) => {
+export const unquote = (value: string) => {
   const [, quote, text = ''] = value.match(/^(['"])(.*)\1$/) ?? [];
   if (!quote) return value;
   return quote === '"'
