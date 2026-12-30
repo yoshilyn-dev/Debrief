@@ -169,16 +169,8 @@ export const createSetup = ({ agents, copies, userFolder }: Props) => {
     return reply;
   };
 
-  /** Otherwise the next agent with that name would get its looks. */
-  const removeAgent = async (project: string, name: string) => {
-    await agents.remove(project, name);
-    const flow = await readFlow(project);
-    const { [name]: _, ...mascots } = flow.mascots;
-    await saveFlow(project, { ...flow, mascots });
-  };
-
   return {
     ...{ read, readFlow, saveFlow, startTeam },
-    ...{ saveAgent, saveAgentFile, removeAgent },
+    ...{ saveAgent, saveAgentFile },
   };
 };

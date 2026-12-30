@@ -59,8 +59,9 @@ export const useFlowError = (project: string) =>
     select: ({ state }) => state.error,
   }).at(-1) ?? null;
 
-const useSetupChange = <T extends { project: string }>(
-  mutationFn: (payload: T) => Promise<unknown>
+const useSetupChange = <T extends { project: string }, R>(
+  mutationFn: (payload: T) => Promise<R>,
+  alsoChanged: string[] = []
 ) => {
   const client = useQueryClient();
   return useMutation({
@@ -68,10 +69,11 @@ const useSetupChange = <T extends { project: string }>(
     scope: { id: 'agents' },
     mutationFn,
     onSuccess: (_, { project }) =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: ['setup', project] }),
-        client.invalidateQueries({ queryKey: ['board', project] }),
-      ]),
+      Promise.all(
+        ['setup', 'board', ...alsoChanged].map((key) =>
+          client.invalidateQueries({ queryKey: [key, project] })
+        )
+      ),
   });
 };
 
@@ -140,9 +142,34 @@ export const useGiveSkill = (project: string) => {
   });
 };
 
-export const useDeleteAgent = () =>
-  useSetupChange((payload: RequestPayload<'deleteAgent'>) =>
-    askOffice('deleteAgent', payload)
+export const useArchivedAgentsQuery = (project: string) =>
+  useQuery({
+    queryKey: ['archived-agents', project],
+    queryFn: () => askOffice('listArchivedAgents', { project }),
+  });
+
+/** The skills say who uses each of them. */
+const WITH_ARCHIVE = ['skills', 'archived-agents'];
+
+export const useArchiveAgent = () =>
+  useSetupChange(
+    (payload: RequestPayload<'archiveAgent'>) =>
+      askOffice('archiveAgent', payload),
+    WITH_ARCHIVE
+  );
+
+export const useRestoreAgent = () =>
+  useSetupChange(
+    (payload: RequestPayload<'restoreArchivedAgent'>) =>
+      askOffice('restoreArchivedAgent', payload),
+    WITH_ARCHIVE
+  );
+
+export const useDeleteArchivedAgent = () =>
+  useSetupChange(
+    (payload: RequestPayload<'deleteArchivedAgent'>) =>
+      askOffice('deleteArchivedAgent', payload),
+    WITH_ARCHIVE
   );
 
 export const useStartTeam = () =>

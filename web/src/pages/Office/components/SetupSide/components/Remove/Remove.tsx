@@ -4,12 +4,22 @@ import { useSteadyClicks } from '~/hooks/useSteadyClicks';
 
 type Props = {
   what: string;
+  verb?: string;
+  /** Shows before the first click too. */
+  about?: string;
   note: ReactNode;
   disabled?: boolean;
   onRemove: () => void;
 };
 
-export const Remove = ({ what, note, disabled, onRemove }: Props) => {
+export const Remove = ({
+  what,
+  verb = 'Remove',
+  about,
+  note,
+  disabled,
+  onRemove,
+}: Props) => {
   const [sure, setSure] = useState(false);
   const keepSteady = useSteadyClicks(String(sure));
 
@@ -22,7 +32,7 @@ export const Remove = ({ what, note, disabled, onRemove }: Props) => {
       {sure ? (
         <>
           <button type='button' className='button' onClick={onRemove}>
-            Yes, remove it
+            {`Yes, ${verb.toLowerCase()} it`}
           </button>
           <button
             type='button'
@@ -31,7 +41,6 @@ export const Remove = ({ what, note, disabled, onRemove }: Props) => {
           >
             Keep it
           </button>
-          <small>{note}</small>
         </>
       ) : (
         <button
@@ -39,9 +48,11 @@ export const Remove = ({ what, note, disabled, onRemove }: Props) => {
           className='button line'
           onClick={() => setSure(true)}
         >
-          {`Remove this ${what}`}
+          {`${verb} this ${what}`}
         </button>
       )}
+      {about && <small>{about}</small>}
+      {sure && <small>{note}</small>}
     </fieldset>
   );
 };

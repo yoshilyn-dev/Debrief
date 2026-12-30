@@ -56,6 +56,8 @@ describe('createRemoteAnswer', () => {
     ...['listRules', 'readRule', 'createRule', 'saveRule', 'removeRule'],
     ...['listRuleVersions', 'keepRuleVersion', 'countRuleMatches'],
     ...['listMcpServers'],
+    ...['archiveAgent', 'listArchivedAgents', 'restoreArchivedAgent'],
+    ...['deleteArchivedAgent', 'startTrial', 'sendTrial', 'closeTrial'],
   ])('never lets a phone use %s, also in a project you trust', async (name) => {
     expect(requestSchemas).toHaveProperty(name);
     const skill = { project: SHOP, scope: 'project', name: 'pixels' };

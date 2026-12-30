@@ -58,7 +58,7 @@ describe('createAgents', () => {
       ['mine', 'user', 'Mine'],
     ]);
   });
-  it('adds, renames and removes an agent', async () => {
+  it('adds and renames an agent', async () => {
     await agents.save(project, form);
     await expect(agents.save(project, form)).rejects.toThrow('already');
     await agents.save(project, { ...form, name: 'breaker' }, 'tester');
@@ -68,9 +68,6 @@ describe('createAgents', () => {
     await expect(
       agents.save(project, { ...form, name: 'reviewer' }, 'breaker')
     ).rejects.toThrow('already');
-    await agents.remove(project, 'breaker');
-    await expect(agents.remove(project, 'breaker')).rejects.toThrow('no agent');
-    await expect(agents.remove(project, 'mine')).rejects.toThrow('stays');
   });
   it('changes only what it is told in the file as it is now', async () => {
     await agents.save(project, form);
@@ -184,14 +181,10 @@ describe('createAgents', () => {
     const data = join(root, 'data/agent-versions');
     const [saved = ''] = await readdir(data);
     const texts = await readFile(join(data, saved), 'utf8');
-    await agents.remove(project, 'tester');
-    expect(await readFile(join(data, saved), 'utf8')).toBe(texts);
-    await agents.save(project, form);
-    expect(await listTexts('tester')).toEqual([]);
-    // Also when somebody removed the file by hand.
-    await agents.save(project, { effort: 'high' }, 'tester');
+    // Somebody removed the file by hand.
     rmSync(fileOf('tester'));
     await agents.save(project, form);
+    expect(await readFile(join(data, saved), 'utf8')).toBe(texts);
     expect(await listTexts('tester')).toEqual([]);
   });
   it('keeps them outside the project', async () => {

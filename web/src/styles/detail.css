@@ -112,6 +112,9 @@
   gap: 8px 14px;
   margin-top: 30px;
 }
+.remove small + small {
+  flex-basis: 100%;
+}
 
 .nothing {
   display: grid;

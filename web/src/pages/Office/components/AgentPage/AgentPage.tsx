@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 
 import { RuleFile } from '../RuleFile/RuleFile';
 import { WholeFile } from '../WholeFile/WholeFile';
@@ -29,9 +29,21 @@ type Props = {
   /** To the workflow, with this agent selected. */
   onBack: () => void;
   onRename: (was: string, name: string) => void;
+  tryButton: RefObject<HTMLButtonElement>;
+  /** Its test chat is open next to this page. */
+  isTrying: boolean;
+  onTry: () => void;
 };
 
-export const AgentPage = ({ project, name, onBack, onRename }: Props) => {
+export const AgentPage = ({
+  project,
+  name,
+  onBack,
+  onRename,
+  tryButton,
+  isTrying,
+  onTry,
+}: Props) => {
   const file = useAgentFile(project, name);
   const { setup, query, agent, before, text, isSaving, change } = file;
   const skills = useSkillsQuery(project);
@@ -84,6 +96,15 @@ export const AgentPage = ({ project, name, onBack, onRename }: Props) => {
           <>
             <Mascot name={chooseMascot(agent.name, setup.flow)} scale={1.5} />
             <h2>{nameAgent(agent.name)}</h2>
+            <button
+              ref={tryButton}
+              type='button'
+              className='button line'
+              disabled={isTrying}
+              onClick={onTry}
+            >
+              Try it
+            </button>
           </>
         )}
       </header>

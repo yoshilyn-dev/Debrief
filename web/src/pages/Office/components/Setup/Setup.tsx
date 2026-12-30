@@ -15,6 +15,7 @@ import {
   type SetupTab,
 } from '~/constants/setupTabs';
 import {
+  useArchivedAgentsQuery,
   useFlowError,
   useGiveSkill,
   useSaveAgent,
@@ -67,6 +68,7 @@ export const Setup = ({
 }: Props) => {
   const { data: setup, ...query } = useSetupQuery(project);
   const saveFlow = useSaveFlow(project);
+  const archived = useArchivedAgentsQuery(project);
   const flowError = useFlowError(project);
   const hire = useSaveAgent();
   const giveSkill = useGiveSkill(project);
@@ -198,6 +200,13 @@ export const Setup = ({
       {giveSkill.isError && (
         <Problem text='The skill was not saved.' error={giveSkill.error} />
       )}
+      {archived.isError && (
+        <Problem
+          text='The archived agents could not be loaded.'
+          error={archived.error}
+          onRetry={archived.refetch}
+        />
+      )}
       <RouteBar flow={flow} route={route} onOpen={openRoute} onAdd={addRoute} />
       <div className='setup-said' role='status'>
         {said && <p>{said}</p>}
@@ -205,6 +214,7 @@ export const Setup = ({
       {route && (
         <Team
           key={route.id}
+          project={project}
           setup={setup}
           route={route}
           selected={selected}

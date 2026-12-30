@@ -3,6 +3,9 @@
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
   height: 100%;
 }
+.chat[hidden] {
+  display: none;
+}
 .chat-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -392,6 +395,9 @@ button.step[aria-expanded="true"] {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
+}
+.chat-head .buttons {
+  margin-top: 0;
 }
 .buttons + small {
   display: block;

@@ -34,6 +34,7 @@ import { toSlug } from '~shared/toSlug';
 const MOST_STEPS = 12;
 
 type Props = {
+  project: string;
   setup: SetupSchema;
   route: RouteSchema;
   selected: SetupSelected;
@@ -45,6 +46,7 @@ type Props = {
 };
 
 export const Team = ({
+  project,
   setup,
   route,
   selected,
@@ -189,6 +191,7 @@ export const Team = ({
         </div>
       </div>
       <Shelf
+        project={project}
         setup={setup}
         route={route}
         steps={steps}
@@ -198,6 +201,7 @@ export const Team = ({
         onHire={onHire}
         onAgent={(agent, to) => putAgent(agent, to, findPlace(agent))}
         onSkill={putSkill}
+        onRestored={(name) => onSelect({ kind: 'agent', name })}
       />
       {held &&
         createPortal(

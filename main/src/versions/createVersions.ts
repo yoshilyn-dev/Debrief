@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import { z } from 'zod';
@@ -68,5 +69,14 @@ export const createVersions = (folder: string) => {
     await ids.change(({ [toKey(path)]: _, ...others }) => others);
   };
 
-  return { list, keep, move, forget };
+  /** Also deletes the texts. */
+  const erase = async (path: string) => {
+    const id = (await ids.read())[toKey(path)];
+    if (!id) return;
+    await rm(join(folder, 'agent-versions', `${id}.json`), { force: true });
+    stores.delete(id);
+    await forget(path);
+  };
+
+  return { list, keep, move, forget, erase };
 };

@@ -1,21 +1,33 @@
-import { type KeyboardEvent, type ReactNode, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 
 import type { useDrag } from '../../hooks/useDrag';
+import { ArchivedCard } from '../ArchivedCard/ArchivedCard';
 
 import { MascotPicture } from '~/components/MascotPicture/MascotPicture';
 import { Picker } from '~/components/Picker/Picker';
+import { Problem } from '~/components/Problem/Problem';
+import {
+  useArchivedAgentsQuery,
+  useDeleteArchivedAgent,
+  useRestoreAgent,
+} from '~/hooks/queries/setupQueries';
+import { useFocusBack } from '~/hooks/useFocusBack';
 import { chooseMascot } from '~/utils/chooseMascot';
 import { filterNames } from '~/utils/filterNames';
 import { joinWords } from '~/utils/joinWords';
 import type { RouteSchema, SetupSchema, StepSchema } from '~shared/board';
+import type { ArchivedAgentSchema } from '~shared/contract';
 import { nameAgent } from '~shared/nameAgent';
 
 const TABS = [
   { id: 'skills', name: 'Skills', find: 'Find a skill' },
   { id: 'agents', name: 'Agents', find: 'Find an agent' },
+  { id: 'archived', name: 'Archived', find: 'Find an archived agent' },
 ] as const;
+const NONE: ArchivedAgentSchema[] = [];
 
 type Props = {
+  project: string;
   setup: SetupSchema;
   route: RouteSchema;
   steps: StepSchema[];
@@ -27,10 +39,12 @@ type Props = {
   /** Null takes the agent off its step. */
   onAgent: (agent: string, step: string | null) => void;
   onSkill: (skill: string, agent: string) => void;
+  onRestored: (agent: string) => void;
 };
 
 /** All that you can put somewhere. Dragging and “Put on” do the same. */
 export const Shelf = ({
+  project,
   setup,
   route,
   steps,
@@ -40,6 +54,7 @@ export const Shelf = ({
   onHire,
   onAgent,
   onSkill,
+  onRestored,
 }: Props) => {
   const { agents, skills, flow } = setup;
   const { blocks } = route;
@@ -47,6 +62,22 @@ export const Shelf = ({
     blocks.length ? 'skills' : 'agents'
   );
   const [text, setText] = useState('');
+  const { data: archived = NONE } = useArchivedAgentsQuery(project);
+  const restore = useRestoreAgent();
+  const remove = useDeleteArchivedAgent();
+  const isBusy = restore.isPending || remove.isPending;
+  const search = useRef<HTMLInputElement>(null);
+  useFocusBack(isBusy);
+  const openTab = (next: typeof tab) => {
+    setTab(next);
+    setText('');
+    restore.reset();
+    remove.reset();
+  };
+  if (tab === 'archived' && !archived.length) {
+    setTab('agents');
+    setText('');
+  }
   const findPlace = (agent: string) =>
     blocks.find((block) => block.agent === agent)?.step ?? '';
 
@@ -83,13 +114,18 @@ export const Shelf = ({
   ];
 
   const isSkills = tab === 'skills';
+  const isArchived = tab === 'archived';
   const find = TABS.find(({ id }) => id === tab)?.find;
   const foundSkills = filterNames(skills, text);
   const foundAgents = filterNames(
     agents.map(({ name }) => name),
     text
   );
-  const isNone = !(isSkills ? foundSkills : foundAgents).length;
+  const foundArchived = archived.filter(
+    ({ name }) => filterNames([name], text).length
+  );
+  const found = { skills: foundSkills, agents: foundAgents };
+  const isNone = !(isArchived ? foundArchived : found[tab]).length;
   const none = text.trim()
     ? 'Nothing here is called that.'
     : isSkills
@@ -146,21 +182,20 @@ export const Shelf = ({
     >
       <div className='shelf-head'>
         <nav className='tabs' aria-label='On the shelf'>
-          {TABS.map(({ id, name }) => (
+          {TABS.filter(
+            ({ id }) => id !== 'archived' || archived.length > 0
+          ).map(({ id, name }) => (
             <button
               key={id}
               type='button'
               aria-current={id === tab && 'true'}
-              onClick={() => {
-                setTab(id);
-                setText('');
-              }}
+              onClick={() => openTab(id)}
             >
               {name}
             </button>
           ))}
         </nav>
-        {!isSkills && (
+        {tab === 'agents' && (
           <p>
             {steps.length
               ? 'Drag one onto a step, or press Put on.'
@@ -168,6 +203,7 @@ export const Shelf = ({
           </p>
         )}
         <input
+          ref={search}
           type='search'
           aria-label={find}
           placeholder={find}
@@ -176,6 +212,17 @@ export const Shelf = ({
           onChange={({ target }) => setText(target.value)}
         />
       </div>
+      {restore.error && (
+        <Problem text='It could not be restored.' error={restore.error} />
+      )}
+      {restore.data && restore.data.leftOut.length > 0 && (
+        <Problem
+          text={`${nameAgent(restore.data.name)} is back, but not everything came with it. ${restore.data.leftOut.join(' ')}`}
+        />
+      )}
+      {remove.error && (
+        <Problem text='It could not be deleted.' error={remove.error} />
+      )}
       <ul
         key={tab}
         onKeyDown={handleKeyDown}
@@ -185,7 +232,7 @@ export const Shelf = ({
           if (isOnShelf) currentTarget.scrollLeft += deltaY;
         }}
       >
-        {!isSkills && !text.trim() && (
+        {tab === 'agents' && !text.trim() && (
           <li className='shelf-new'>
             <button type='button' disabled={isHiring} onClick={onHire}>
               <span aria-hidden='true'>+</span>
@@ -193,23 +240,52 @@ export const Shelf = ({
             </button>
           </li>
         )}
-        {isSkills
-          ? foundSkills.map((skill) => (
-              <li key={skill} {...follow({ kind: 'skill', skill })}>
-                <b>{skill}</b>
-                {agents.length > 0 && (
-                  <Picker
-                    label={`Put ${skill} on`}
-                    face='Put on'
-                    opens='up'
-                    value=''
-                    options={takers(skill)}
-                    onChange={(agent) => onSkill(skill, agent)}
-                  />
-                )}
-              </li>
-            ))
-          : foundAgents.map(renderAgent)}
+        {isArchived &&
+          foundArchived.map((agent) => (
+            <ArchivedCard
+              key={agent.id}
+              agent={agent}
+              isBusy={isBusy}
+              onRestore={() => {
+                remove.reset();
+                restore.mutate(
+                  { project, id: agent.id },
+                  { onSuccess: ({ name }) => onRestored(name) }
+                );
+              }}
+              onDelete={() => {
+                restore.reset();
+                remove.mutate(
+                  { project, id: agent.id },
+                  {
+                    onSuccess: () => {
+                      // The card with the button is gone.
+                      if (document.activeElement === document.body) {
+                        search.current?.focus();
+                      }
+                    },
+                  }
+                );
+              }}
+            />
+          ))}
+        {isSkills &&
+          foundSkills.map((skill) => (
+            <li key={skill} {...follow({ kind: 'skill', skill })}>
+              <b>{skill}</b>
+              {agents.length > 0 && (
+                <Picker
+                  label={`Put ${skill} on`}
+                  face='Put on'
+                  opens='up'
+                  value=''
+                  options={takers(skill)}
+                  onChange={(agent) => onSkill(skill, agent)}
+                />
+              )}
+            </li>
+          ))}
+        {tab === 'agents' && foundAgents.map(renderAgent)}
         {isNone && <li className='shelf-none'>{none}</li>}
       </ul>
     </section>

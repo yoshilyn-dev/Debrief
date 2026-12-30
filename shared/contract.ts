@@ -154,6 +154,8 @@ export const agentVersionSchema = z.object({
 export type AgentVersionSchema = z.infer<typeof agentVersionSchema>;
 
 const ownAgentSchema = projectSchema.extend({ name: agentNameSchema });
+const archivedIdSchema = projectSchema.extend({ id: z.uuid() });
+const trialTextSchema = z.string().trim().min(1).max(200_000);
 
 const ruleSchema = z.object({
   /** Seen from the project, with `/`. The same text as in an agent's `reads`. */
@@ -213,6 +215,11 @@ export const requestSchemas = {
   stopChat: z.object({ chatId: chatIdSchema }),
   listCommands: z.object({ project: pathSchema }),
 
+  /** A chat with one agent that only reads. It is never saved. */
+  startTrial: ownAgentSchema.extend({ text: trialTextSchema }),
+  sendTrial: z.object({ chatId: chatIdSchema, text: trialTextSchema }),
+  closeTrial: z.object({ chatId: chatIdSchema }),
+
   answerAsk: z.object({
     askId: z.uuid(),
     choice: z.enum(['once', 'always', 'no']),
@@ -227,7 +234,13 @@ export const requestSchemas = {
     was: agentNameSchema.optional(),
     agent: agentFormSchema.partial(),
   }),
-  deleteAgent: ownAgentSchema,
+  /** The mascot is the look you see, which can come from its step. */
+  archiveAgent: ownAgentSchema.extend({ mascot: z.string().max(40) }),
+  /** Newest first. */
+  listArchivedAgents: projectSchema,
+  restoreArchivedAgent: archivedIdSchema,
+  /** Also deletes its saved history. */
+  deleteArchivedAgent: archivedIdSchema,
   /** Writes the whole md file, but only when it still says `before`. */
   saveAgentFile: ownAgentSchema.extend({
     before: z.string(),
@@ -431,6 +444,14 @@ export type SpokenSchema = {
   lines: { id: string; at: number; text: string }[];
 };
 
+export type ArchivedAgentSchema = {
+  id: string;
+  name: string;
+  mascot: string;
+  /** When it was archived, in ms. */
+  at: number;
+};
+
 export type SkillScope = z.infer<typeof skillPayloadSchema>['scope'];
 
 export type SkillSchema = {
@@ -613,11 +634,17 @@ export type RequestResult = {
   setChatPlan: null;
   stopChat: null;
   listCommands: CommandSchema[];
+  startTrial: { chatId: string };
+  sendTrial: null;
+  closeTrial: null;
   answerAsk: null;
   readSetup: SetupSchema;
   saveFlow: null;
   saveAgent: null;
-  deleteAgent: null;
+  archiveAgent: null;
+  listArchivedAgents: ArchivedAgentSchema[];
+  restoreArchivedAgent: { name: string; leftOut: string[] };
+  deleteArchivedAgent: null;
   /** Not saved when the file changed on `disk` since you started. */
   saveAgentFile: { saved: true; name: string } | { saved: false; disk: string };
   listAgentVersions: AgentVersionSchema[];

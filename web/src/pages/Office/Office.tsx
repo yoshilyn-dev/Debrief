@@ -29,6 +29,7 @@ import { Setup } from './components/Setup/Setup';
 import { SetupSide } from './components/SetupSide/SetupSide';
 import { SignIn } from './components/SignIn/SignIn';
 import { type Talk, TalkTabs } from './components/TalkTabs/TalkTabs';
+import { TryChat } from './components/TryChat/TryChat';
 import { Usage } from './components/Usage/Usage';
 import { UsageSide } from './components/UsageSide/UsageSide';
 
@@ -62,6 +63,8 @@ const MOST_HINTS = 60;
 
 /** The key stays the same when a new chat gets its id. */
 type OpenChat = { key: number; project: string; chatId: string | null };
+/** A test chat with one agent. The key is new for every start. */
+type Trial = { key: number; project: string; agent: string };
 type Side = { kind: 'project'; path: string } | ({ kind: 'chat' } & OpenChat);
 
 type View =
@@ -96,6 +99,7 @@ export const Office = () => {
   const [listed, setListed] = useState(true);
   const [picked, setPicked] = useState<SetupSelected>(null);
   const [agentPage, setAgentPage] = useState<string | null>(null);
+  const [trial, setTrial] = useState<Trial | null>(null);
   const [setupTab, setSetupTab] = useState<SetupTab>('team');
   const [skill, setSkill] = useState<OpenSkill>(null);
   const [rule, setRule] = useState<OpenRule>(null);
@@ -108,6 +112,7 @@ export const Office = () => {
   const hadFocus = useRef<Element | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const chatCount = useRef(0);
+  const tryButton = useRef<HTMLButtonElement>(null);
 
   useEffect(
     () =>
@@ -222,7 +227,21 @@ export const Office = () => {
       setPicked((now) =>
         now?.kind === 'agent' && now.name === was ? { ...now, name } : now
       );
+      setTrial((now) =>
+        now && now.project === project && now.agent === was
+          ? { ...now, agent: name }
+          : now
+      );
     });
+  const tryAgent = (project: string, agent: string) => {
+    chatCount.current += 1;
+    setTrial({ key: chatCount.current, project, agent });
+  };
+  const closeTrial = () => {
+    // The button can be on a panel that comes back with this.
+    flushSync(() => setTrial(null));
+    tryButton.current?.focus();
+  };
   const openJump = (row: JumpRow<Tab>) => {
     setJumping(false);
     if (row.kind === 'Ticket') {
@@ -270,6 +289,12 @@ export const Office = () => {
     board: boards.data?.some(({ yours }) => yours > 0) && 'An agent is waiting',
     projects: isAsking && 'Claude is waiting',
   };
+  const pickedAgent =
+    setupTab === 'team' && picked?.kind === 'agent' ? picked.name : null;
+  const isTrying =
+    tab === 'setup' &&
+    trial?.project === project &&
+    trial?.agent === (agentPage ?? pickedAgent);
   const hasComms = hasTalk && talk === 'comms';
 
   return (
@@ -343,6 +368,9 @@ export const Office = () => {
               name={agentPage}
               onBack={() => openSetup({ kind: 'agent', name: agentPage })}
               onRename={renameAgent}
+              tryButton={tryButton}
+              isTrying={isTrying}
+              onTry={() => tryAgent(project, agentPage)}
             />
           )}
           {tab === 'setup' && project && !agentPage && (
@@ -476,7 +504,17 @@ export const Office = () => {
             />
           )}
         </div>
-        {tab === 'setup' && project && agentPage && (
+        {trial && (
+          <TryChat
+            key={trial.key}
+            project={trial.project}
+            agent={trial.agent}
+            hidden={!isTrying}
+            onStartOver={() => tryAgent(trial.project, trial.agent)}
+            onClose={closeTrial}
+          />
+        )}
+        {tab === 'setup' && project && agentPage && !isTrying && (
           <AgentSide
             key={project}
             project={project}
@@ -484,7 +522,7 @@ export const Office = () => {
             onRename={renameAgent}
           />
         )}
-        {tab === 'setup' && project && !agentPage && (
+        {tab === 'setup' && project && !agentPage && !isTrying && (
           <SetupSide
             key={project}
             project={project}
@@ -498,6 +536,8 @@ export const Office = () => {
             onSkill={setSkill}
             onRule={setRule}
             onOpen={setAgentPage}
+            tryButton={tryButton}
+            onTry={(agent) => tryAgent(project, agent)}
             onDark={setDark}
           />
         )}

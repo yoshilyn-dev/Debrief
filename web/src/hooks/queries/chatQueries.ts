@@ -93,6 +93,25 @@ export const useSendMessage = () =>
     onError: useAccountCheck(),
   });
 
+export const useStartTrial = () =>
+  useMutation({
+    mutationFn: (message: RequestPayload<'startTrial'>) =>
+      askOffice('startTrial', message),
+    onError: useAccountCheck(),
+  });
+
+export const useSendTrial = () =>
+  useMutation({
+    mutationFn: (message: RequestPayload<'sendTrial'>) =>
+      askOffice('sendTrial', message),
+    onError: useAccountCheck(),
+  });
+
+export const useCloseTrial = () =>
+  useMutation({
+    mutationFn: (chatId: string) => askOffice('closeTrial', { chatId }),
+  });
+
 export const useSetChatModel = () =>
   useMutation({
     mutationFn: (choice: RequestPayload<'setChatModel'>) =>

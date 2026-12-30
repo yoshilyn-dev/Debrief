@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { Mascot } from '~/components/Mascot/Mascot';
-import type { Pose } from '~/constants/mascots';
+import type { MascotName, Pose } from '~/constants/mascots';
 
 const CHEER_FOR = 1600;
 const WORDS: Record<Pose, string> = {
@@ -14,12 +14,18 @@ const WORDS: Record<Pose, string> = {
 };
 
 type Props = {
+  mascot?: MascotName;
   pose: Exclude<Pose, 'cheer'>;
   answered: boolean;
   onStop?: () => void;
 };
 
-export const Status = ({ pose, answered, onStop }: Props) => {
+export const Status = ({
+  mascot = 'claude',
+  pose,
+  answered,
+  onStop,
+}: Props) => {
   const [cheering, setCheering] = useState(false);
   const previous = useRef(pose);
   const latest = useRef(answered);
@@ -39,7 +45,7 @@ export const Status = ({ pose, answered, onStop }: Props) => {
 
   return (
     <div className='status'>
-      <Mascot name='claude' pose={cheering ? 'cheer' : pose} />
+      <Mascot name={mascot} pose={cheering ? 'cheer' : pose} />
       <span role='status'>{WORDS[pose]}</span>
       {onStop && (
         <button type='button' className='button line' onClick={onStop}>

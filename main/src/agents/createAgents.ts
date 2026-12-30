@@ -137,15 +137,6 @@ export const createAgents = (
   const keepVersion = async (project: string, name: string, text: string) =>
     versions?.keep((await find(project, name)).path, text);
 
-  const remove = async (project: string, name: string) => {
-    const { path, scope } = await find(project, name);
-    if (scope === 'user') {
-      throw new Error('Every project uses this agent, so it stays.');
-    }
-    await rm(path);
-    await versions?.forget(path);
-  };
-
   const startTeam = async (project: string): Promise<Team> => {
     const all = await list(project);
     const team: Team = { places: [], mascots: {} };
@@ -160,7 +151,7 @@ export const createAgents = (
   };
 
   return {
-    ...{ list, find, save: saveOne, saveFile, remove, startTeam },
+    ...{ list, find, save: saveOne, saveFile, startTeam },
     ...{ listVersions, keepVersion },
   };
 };

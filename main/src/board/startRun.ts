@@ -8,6 +8,7 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 
+import { toDefinition } from '../agents/toDefinition';
 import type { createAsks } from '../chats/createAsks';
 import { readMessage } from '../chats/readMessage';
 import type { createClaude } from '../claude/createClaude';
@@ -69,31 +70,6 @@ const CHANGES =
 
 const ONLY_READS =
   'You only choose here, so nothing may change. Look at the files with the Read tool.';
-
-const SKILLS =
-  'These are your skills, already loaded. Follow them in all you do here. Where they differ from your job above, your job wins.';
-
-const describeAgent = (
-  { source, description }: AgentSchema,
-  skills: string,
-  own: string[]
-) => {
-  const { job, reads, tools, denied, servers } = readAgent(source);
-  const files = reads.map((path) => `- ${path}`).join('\n');
-  return {
-    description,
-    prompt: [
-      job,
-      skills && `${SKILLS}\n\n${skills}`,
-      files && `Read first:\n${files}`,
-    ]
-      .filter(Boolean)
-      .join('\n\n'),
-    ...(tools && { tools: [...tools, 'AskUserQuestion', ...own] }),
-    ...(denied.length && { disallowedTools: denied }),
-    ...(servers.length && { mcpServers: servers }),
-  };
-};
 
 export const startRun = (props: Props) => {
   const { agent, job, ways, place, chatId, isResumed, prompt, rules } = props;
@@ -172,7 +148,7 @@ export const startRun = (props: Props) => {
   const options: Options = {
     cwd: folder,
     agent: agent.name,
-    agents: { [agent.name]: describeAgent(agent, props.skills, own) },
+    agents: { [agent.name]: toDefinition(agent, props.skills, own) },
     ...(agent.model !== 'inherit' && { model: agent.model }),
     ...(agent.effort && { effort: agent.effort }),
     // Inside the agent, it would only count for helpers.

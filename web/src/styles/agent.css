@@ -14,6 +14,9 @@
   font-size: 20px;
   overflow-wrap: anywhere;
 }
+.agent-head > :where(h2 + .button) {
+  margin-left: auto;
+}
 .agent-note {
   max-width: 820px;
   margin: 0 0 12px;
@@ -289,6 +292,10 @@
   background: #fff;
 }
 .agent-foot :where(.button):disabled {
+  background: #2b2b2b;
+  color: var(--on-quiet);
+}
+:is(.agent-head, .archived) .button.line:disabled {
   background: #2b2b2b;
   color: var(--on-quiet);
 }

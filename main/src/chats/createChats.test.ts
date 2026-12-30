@@ -5,6 +5,7 @@ import { createAsks } from './createAsks';
 import { createChats } from './createChats';
 import type { RawMessage } from './readMessage';
 
+import { readAgent } from '~shared/agents/readAgent';
 import type { ChatItem, ChatState, OfficeEvent } from '~shared/contract';
 
 type Props = Parameters<typeof createChats>[0];
@@ -601,6 +602,211 @@ describe('createChats', () => {
     fake.send({ ...status, status: 'compacting' });
     await settle();
     expect(await stateOf(chatId)).toMatchObject({ plan: true });
+  });
+
+  describe('a test chat', () => {
+    const project = 'D:\\shop';
+    const ENDED = 'This test chat has ended. Start a new one.';
+    const toAgent = (top = '') => {
+      const source = `---\nname: tester\ndescription: Tries\n${top}---\nTry things.\n\nRead first:\n- AGENTS.md\n`;
+      const { tools, denied, servers, inline, maxTurns, ...form } =
+        readAgent(source);
+      return { ...form, scope: 'project', source, path: 'tester.md' } as const;
+    };
+    const tryIt = (top?: string, missed: string[] = [], text = 'Hello') =>
+      chats.startTrial({
+        ...{ project, agent: toAgent(top), text },
+        skills: { text: 'Be kind.', missed },
+      });
+    const slowStart = () => {
+      let begin = (): void => undefined;
+      fake.startAfter(
+        new Promise((resolve) => {
+          begin = resolve;
+        })
+      );
+      return () => begin();
+    };
+    const tryTool = async (name: string) => {
+      const hooks = fake.opened.at(-1)?.hooks?.PreToolUse ?? [];
+      const input = { hook_event_name: 'PreToolUse', tool_name: name };
+      const replies = await Promise.all(
+        hooks
+          .flatMap((each) => each.hooks)
+          .map((hook) => hook(input as never, undefined, {} as never))
+      );
+      return JSON.stringify(replies).includes('"deny"') ? 'denied' : 'allowed';
+    };
+
+    it('runs the saved agent, and is never saved', async () => {
+      const { chatId } = await tryIt(
+        'model: opus\neffort: high\nmaxTurns: 7\nmcpServers: [figma]\n'
+      );
+      const [options] = fake.opened;
+      expect(options).toMatchObject({
+        ...{ cwd: project, sessionId: chatId, agent: 'tester' },
+        ...{ model: 'opus', effort: 'high', maxTurns: 7 },
+        ...{ permissionMode: 'auto', persistSession: false },
+        strictMcpConfig: true,
+      });
+      const definition = options?.agents?.tester;
+      expect(definition?.prompt).toMatch(
+        /^Try things\.[\s\S]*Be kind\.[\s\S]*Read first:\n- AGENTS\.md$/
+      );
+      expect(definition).not.toHaveProperty('mcpServers');
+      expect(options).not.toHaveProperty('mcpServers');
+      expect(fake.pushed).toEqual(['Hello']);
+      await tryIt();
+      expect(fake.opened[1]).not.toHaveProperty('model');
+    });
+    it.each([
+      ['', ['WebFetch', 'WebSearch']],
+      [
+        'tools: Edit, Write, Bash, Agent, mcp__figma__draw, WebFetch\n',
+        ['WebFetch'],
+      ],
+      ['disallowedTools: WebFetch, Grep\n', ['WebSearch']],
+    ])('only reads, also with %j in its file', async (top, web) => {
+      await tryIt(top);
+      const usual = ['Read', 'Glob', 'Grep', 'AskUserQuestion'];
+      const tools = [...usual.filter((tool) => !top.includes(tool)), ...web];
+      expect(fake.opened[0]?.tools).toEqual(tools);
+      expect(fake.opened[0]?.agents?.tester?.tools).toEqual(tools);
+      for (const tool of tools) expect(await tryTool(tool)).toBe('allowed');
+      const others = ['Edit', 'Write', 'NotebookEdit', 'Bash', 'PowerShell'];
+      const more = ['Agent', 'Task', 'Skill', 'mcp__figma__draw'];
+      for (const tool of [...others, ...more, 'ExitPlanMode']) {
+        expect(await tryTool(tool)).toBe('denied');
+      }
+    });
+    it('never offers "always", and never edits by itself', async () => {
+      const { chatId } = await tryIt();
+      const ask = fake.opened[0]?.canUseTool as CanUseTool;
+      const { signal } = new AbortController();
+      const suggestions = [
+        {
+          ...{ type: 'addRules', behavior: 'allow', destination: 'session' },
+          rules: [{ toolName: 'Read' }],
+        },
+      ];
+      ask('Edit', { file_path: 'a' }, { signal, suggestions } as never);
+      await settle();
+      const [card] = (await stateOf(chatId)).asks;
+      expect(card).toMatchObject({ kind: 'permission', always: null });
+    });
+    it('answers again, without a new Claude, model or plan', async () => {
+      const { chatId } = await tryIt();
+      fake.send(done);
+      await settle();
+      await chats.sendTrial({ chatId, text: 'And now?' });
+      expect(fake.pushed).toEqual(['Hello', 'And now?']);
+      expect(fake.opened).toHaveLength(1);
+      expect(fake.query().setModel).not.toHaveBeenCalled();
+      expect(fake.query().setPermissionMode).not.toHaveBeenCalled();
+    });
+    it('cannot be used as a normal chat', async () => {
+      const { chatId } = await tryIt();
+      const text = 'does not work in a test chat';
+      const sent = chats.send({ ...message, chatId });
+      await expect(sent).rejects.toThrow(text);
+      await expect(chats.setHow(chatId, how)).rejects.toThrow(text);
+      await expect(chats.setPlan(chatId, true)).rejects.toThrow(text);
+      fake.send('close');
+      await settle();
+      const late = chats.send({ ...message, chatId });
+      await expect(late).rejects.toThrow(text);
+      expect(fake.opened).toHaveLength(1);
+      expect(fake.pushed).toEqual(['Hello']);
+    });
+    it('refuses commands, and leaves the open one alone', async () => {
+      const { chatId } = await tryIt();
+      const words = 'Commands do not work in a test chat.';
+      await expect(tryIt('', [], '/clear')).rejects.toThrow(words);
+      const sent = chats.sendTrial({ chatId, text: '/clear' });
+      await expect(sent).rejects.toThrow(words);
+      expect(fake.closed).toEqual([]);
+    });
+    it('closes when the next one starts, and is on no list', async () => {
+      const first = await tryIt();
+      const second = await tryIt();
+      expect(fake.closed).toEqual([1]);
+      expect(chats.listOpen()).toEqual([]);
+      const late = chats.sendTrial({ chatId: first.chatId, text: 'Hi' });
+      await expect(late).rejects.toThrow(ENDED);
+      await chats.sendTrial({ chatId: second.chatId, text: 'Hi' });
+      expect(chats.findMood()).toBe('working');
+    });
+    it('also when the one before is still starting', async () => {
+      const begin = slowStart();
+      const first = expect(tryIt()).rejects.toThrow(ENDED);
+      await settle();
+      const second = tryIt('', [], 'Second');
+      await settle();
+      expect(fake.closed).toEqual([1]);
+      begin();
+      await first;
+      await second;
+      expect(fake.pushed).toEqual(['Second']);
+    });
+    it('closes in the middle of an answer, and again', async () => {
+      const { chatId } = await tryIt();
+      await chats.closeTrial(chatId);
+      await chats.closeTrial(chatId);
+      expect(fake.closed).toEqual([1]);
+      expect(chats.findMood()).toBe('quiet');
+      await settle();
+      expect(events.at(-1)).toMatchObject({ kind: 'closed', data: {} });
+    });
+    it('leaves a normal chat open when asked to close it', async () => {
+      const { chatId } = await start();
+      await chats.closeTrial(chatId);
+      await tryIt();
+      expect(fake.closed).toEqual([]);
+      expect(chats.listOpen()).toHaveLength(1);
+    });
+    it.each([
+      ['close', 'Claude closed.'],
+      [new Error('Crashed.'), 'Crashed.\nlast words'],
+    ])('says that Claude is gone, and stays readable', async (end, why) => {
+      const { chatId } = await tryIt();
+      fake.send(done);
+      fake.send(end);
+      await settle();
+      expect((await stateOf(chatId)).items.at(-1)).toMatchObject({
+        text: `${why}\nStart a new test chat to go on.`,
+      });
+      const late = chats.sendTrial({ chatId, text: 'Hi' });
+      await expect(late).rejects.toThrow(ENDED);
+      expect(fake.opened).toHaveLength(1);
+    });
+    it('starts nothing without a plan', async () => {
+      fake.signOut();
+      await expect(tryIt()).rejects.toThrow('Sign in first.');
+      expect(chats.findMood()).toBe('quiet');
+    });
+    it('names the skills it could not read', async () => {
+      const { chatId } = await tryIt('', ['gone', 'big']);
+      expect((await stateOf(chatId)).items).toMatchObject([
+        { kind: 'note', text: expect.stringContaining('gone, big') },
+        { kind: 'you' },
+      ]);
+    });
+    it('closes when you quit, also while it works', async () => {
+      await tryIt();
+      chats.closeAll();
+      expect(fake.closed).toEqual([1]);
+    });
+    it('does not close after ten quiet minutes', async () => {
+      vi.useFakeTimers();
+      try {
+        await tryIt();
+        fake.send(done);
+        await vi.advanceTimersByTimeAsync(30 * 60_000);
+        expect(fake.closed).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe('after ten quiet minutes', () => {

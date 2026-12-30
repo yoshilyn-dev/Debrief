@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 
 import type { createAgents } from './agents/createAgents';
+import type { createArchive } from './agents/createArchive';
 import type { createBoards } from './board/createBoards';
 import type { createSetup } from './board/createSetup';
 import type { createAsks } from './chats/createAsks';
@@ -49,6 +50,7 @@ type Props = {
   chats: ReturnType<typeof createChats>;
   asks: ReturnType<typeof createAsks>;
   agents: ReturnType<typeof createAgents>;
+  archive: ReturnType<typeof createArchive>;
   setup: ReturnType<typeof createSetup>;
   skills: ReturnType<typeof createSkills>;
   rules: ReturnType<typeof createRules>;
@@ -81,7 +83,7 @@ const nothing = async (work: unknown) => {
 export const createAnswer = (props: Props) => {
   const { claude, history, projects, chats, transcribe, remote } = props;
   const { changes, asks, agents, setup, skills, boards, jobs } = props;
-  const { terminals, notices, online, sources, rules } = props;
+  const { terminals, notices, online, sources, rules, archive } = props;
   const refreshAfter = async <T>(project: string, work: () => Promise<T>) => {
     await projects.check(project);
     const result = await work();
@@ -147,6 +149,14 @@ export const createAnswer = (props: Props) => {
       await projects.check(project);
       return claude.commands(project);
     },
+    startTrial: async ({ project, name, text }) => {
+      await projects.check(project);
+      const agent = await agents.find(project, name);
+      const written = await skills.write(project, project, agent.skills);
+      return chats.startTrial({ project, agent, skills: written, text });
+    },
+    sendTrial: (message) => nothing(chats.sendTrial(message)),
+    closeTrial: ({ chatId }) => nothing(chats.closeTrial(chatId)),
     answerAsk: (answer) => nothing(asks.answer(answer)),
 
     readSetup: async ({ project }) => {
@@ -157,8 +167,16 @@ export const createAnswer = (props: Props) => {
       setUp(project, () => setup.saveFlow(project, flow)),
     saveAgent: ({ project, agent, was }) =>
       setUp(project, () => setup.saveAgent(project, agent, was)),
-    deleteAgent: ({ project, name }) =>
-      setUp(project, () => setup.removeAgent(project, name)),
+    archiveAgent: ({ project, name, mascot }) =>
+      setUp(project, () => archive.add(project, name, mascot)),
+    listArchivedAgents: async ({ project }) => {
+      await projects.check(project);
+      return archive.list(project);
+    },
+    restoreArchivedAgent: ({ project, id }) =>
+      refreshAfter(project, () => archive.restore(project, id)),
+    deleteArchivedAgent: ({ project, id }) =>
+      setUp(project, () => archive.remove(project, id)),
     saveAgentFile: (file) =>
       refreshAfter(file.project, () => setup.saveAgentFile(file)),
     listAgentVersions: async ({ project, name }) => {

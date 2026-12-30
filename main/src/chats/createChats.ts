@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 
-import type { HookCallback, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import type {
+  CanUseTool,
+  HookCallback,
+  SDKMessage,
+} from '@anthropic-ai/claude-agent-sdk';
 
 import { findAgentEffort } from '../agents/findAgentEffort';
 import { CLAUDE_FOLDER } from '../claude/claudeFolder';
@@ -10,11 +14,13 @@ import type { createClaude, Link } from '../claude/createClaude';
 import type { createAsks } from './createAsks';
 import type { createHistory } from './createHistory';
 import { describeMissed } from './describeMissed';
+import { describeTrial } from './describeTrial';
 import { readMessage } from './readMessage';
 import { readMessages } from './readMessages';
 import { readMissed } from './readMissed';
 
 import { applyEvent } from '~shared/applyEvent';
+import type { AgentSchema } from '~shared/board';
 import {
   type ChatState,
   effortSchema,
@@ -50,6 +56,8 @@ type Chat = {
   jobs: string[];
   retryNote?: string;
   rest?: NodeJS.Timeout;
+  /** Only in a test chat: it only reads, and is never saved or reopened. */
+  trial?: ReturnType<typeof describeTrial> & { opened?: Link; isOver: boolean };
 };
 
 type Props = {
@@ -61,12 +69,21 @@ type Props = {
 };
 
 type Message = Omit<RequestPayload<'sendMessage'>, 'chatId'>;
+type Words = Pick<Message, 'text' | 'images'>;
+type Trial = {
+  project: string;
+  agent: AgentSchema;
+  /** `missed` are the names of those it could not read. */
+  skills: { text: string; missed: string[] };
+  text: string;
+};
 
 /** Claude Code uses a few hundred MB per open chat, so quiet ones close. */
 const REST_AFTER = 10 * 60_000;
 const LONGEST_TITLE = 70;
 /** Claude Code runs these itself, so Claude would not read what is with it. */
 const COMMAND = /^\/[\w:-]+(\s|$)/;
+const TRIAL_OVER = 'This test chat has ended. Start a new one.';
 
 const toMode = (plan: boolean) => (plan ? 'plan' : 'auto');
 
@@ -90,6 +107,19 @@ const makeTitle = (text: string) => {
   const line = text.replace(/\s+/g, ' ').trim() || 'New chat';
   if (line.length <= LONGEST_TITLE) return line;
   return `${line.slice(0, LONGEST_TITLE).trim()}…`;
+};
+
+const checkWords = (text: string) => {
+  if (!COMMAND.test(text)) return;
+  throw new Error(
+    'Commands do not work in a test chat. Write it in your own words.'
+  );
+};
+
+/** Anything else could give it more rights than a test chat may have. */
+const refuseTrial = (chat: Chat) => {
+  if (chat.trial) throw new Error('This does not work in a test chat.');
+  return chat;
 };
 
 export const createChats = (props: Props) => {
@@ -147,7 +177,7 @@ export const createChats = (props: Props) => {
       const end = await history.findEnd(chatId);
       return createChat(await history.read(chatId), end);
     }
-    await catchUp(known);
+    if (!known.trial) await catchUp(known);
     return known;
   };
 
@@ -168,6 +198,7 @@ export const createChats = (props: Props) => {
 
   const restLater = (chat: Chat, link: Link) => {
     clearTimeout(chat.rest);
+    if (chat.trial) return;
     chat.rest = setTimeout(() => {
       if (!isWorking(chat) && !chat.sending) close(chat, link);
     }, REST_AFTER);
@@ -249,7 +280,7 @@ export const createChats = (props: Props) => {
       tell(chat, { kind: 'ended', data: { stopped: chat.stopping, problem } });
       chat.stopping = false;
       restLater(chat, link);
-      refreshTitle(chat).catch(() => undefined);
+      if (!chat.trial) refreshTitle(chat).catch(() => undefined);
     } else {
       const items = readMessage(message, chat.state.project, (id) =>
         chat.state.items.findLast((item) => item.id === id)
@@ -274,11 +305,16 @@ export const createChats = (props: Props) => {
     chat.retryNote = undefined;
     clearTimeout(chat.rest);
     if (closing) return;
-    const data =
-      chat.state.busy && !wasClosed
-        ? { problem: problem ?? 'Claude closed. Send a message to go on.' }
-        : {};
-    tell(chat, { kind: 'closed', data });
+    if (wasClosed || !(chat.state.busy || chat.trial)) {
+      tell(chat, { kind: 'closed', data: {} });
+      return;
+    }
+    if (chat.trial) {
+      const why = problem ?? 'Claude closed.';
+      problem = `${why}\nStart a new test chat to go on.`;
+    }
+    problem ??= 'Claude closed. Send a message to go on.';
+    tell(chat, { kind: 'closed', data: { problem } });
   };
 
   const findMissed = async (chat: Chat) => {
@@ -292,7 +328,7 @@ export const createChats = (props: Props) => {
   };
 
   const connect = async (chat: Chat, plan: boolean): Promise<Link> => {
-    const { agent, how, sessionId, state } = chat;
+    const { agent, how, sessionId, state, trial } = chat;
     await checkFolder(state.project);
     if (chat.saved) await findMissed(chat);
     // Only hooks are told the effort a turn really runs with.
@@ -311,33 +347,42 @@ export const createChats = (props: Props) => {
         join(state.project, '.claude'),
         CLAUDE_FOLDER,
       ]));
+    const askYou = asks.listen({
+      project: state.project,
+      mayEdit: () => !trial && !chat.state.plan,
+      onAsk: (data) => tell(chat, { kind: 'ask', data }),
+      onAnswered: (askId) => tell(chat, { kind: 'answered', data: { askId } }),
+      onPlanAccepted: () => tell(chat, { kind: 'plan', data: { plan: false } }),
+      // A helper can ask while there is no turn to stop.
+      onRefused: () => {
+        chat.stopping = chat.state.busy;
+      },
+    });
+    // With suggestions, "always" would write a settings file in the project.
+    const askOnce: CanUseTool = (tool, input, { suggestions: _, ...details }) =>
+      askYou(tool, input, details);
     if (closing) throw new Error('The app is closing.');
+    if (trial?.isOver) throw new Error(TRIAL_OVER);
     const link = claude.open({
       cwd: state.project,
       ...(chat.saved ? { resume: sessionId } : { sessionId }),
-      ...(agent ? { agent } : { model: how?.model }),
-      effort: own || how?.effort,
-      permissionMode: toMode(plan),
-      hooks: { PreToolUse: hooks, Stop: hooks },
-      canUseTool: asks.listen({
-        project: state.project,
-        mayEdit: () => !chat.state.plan,
-        onAsk: (data) => tell(chat, { kind: 'ask', data }),
-        onAnswered: (askId) =>
-          tell(chat, { kind: 'answered', data: { askId } }),
-        onPlanAccepted: () =>
-          tell(chat, { kind: 'plan', data: { plan: false } }),
-        // A helper can ask while there is no turn to stop.
-        onRefused: () => {
-          chat.stopping = chat.state.busy;
-        },
+      ...(trial?.options ?? {
+        ...(agent ? { agent } : { model: how?.model }),
+        effort: own || how?.effort,
       }),
+      permissionMode: toMode(plan),
+      hooks: {
+        PreToolUse: trial ? [...hooks, { hooks: [trial.guard] }] : hooks,
+        Stop: hooks,
+      },
+      canUseTool: trial ? askOnce : askYou,
     });
+    if (trial) trial.opened = link;
     try {
       await link.checkPlan();
     } catch (error) {
       link.close();
-      throw error;
+      throw trial?.isOver ? new Error(TRIAL_OVER) : error;
     }
     chat.over = follow(chat, link);
     return link;
@@ -396,9 +441,19 @@ export const createChats = (props: Props) => {
     return reach(chat, how, plan);
   };
 
-  const deliver = async (chat: Chat, message: Message) => {
-    const { text, images, plan, model, effort } = message;
-    const link = await reachInformed(chat, { model, effort }, plan);
+  /** Its Claude was opened once, and that is the only one it gets. */
+  const reachTrial = async (chat: Chat) => {
+    const link = await chat.link;
+    if (link && !chat.trial?.isOver) return link;
+    throw new Error(TRIAL_OVER);
+  };
+
+  const deliver = async (
+    chat: Chat,
+    { text, images }: Words,
+    findLink: () => Promise<Link>
+  ) => {
+    const link = await findLink();
     if (closing) throw new Error('The app is closing.');
     clearTimeout(chat.rest);
     const id = randomUUID();
@@ -415,11 +470,15 @@ export const createChats = (props: Props) => {
     link.push({ id, text, images, missed });
   };
 
-  const say = async (chat: Chat, message: Message) => {
-    if (!message.text.trim() && !message.images.length)
+  const say = async (
+    chat: Chat,
+    words: Words,
+    findLink: () => Promise<Link>
+  ) => {
+    if (!words.text.trim() && !words.images.length)
       throw new Error('Write something first.');
     chat.sending += 1;
-    const sent = chat.sent.then(() => deliver(chat, message));
+    const sent = chat.sent.then(() => deliver(chat, words, findLink));
     chat.sent = sent.catch(() => undefined);
     try {
       await sent;
@@ -432,6 +491,9 @@ export const createChats = (props: Props) => {
       chat.sending -= 1;
     }
   };
+
+  const sayWith = (chat: Chat, { plan, model, effort, ...words }: Message) =>
+    say(chat, words, () => reachInformed(chat, { model, effort }, plan));
 
   const start = async ({
     project,
@@ -456,12 +518,61 @@ export const createChats = (props: Props) => {
     };
     chats.set(id, chat);
     try {
-      await say(chat, message);
+      await sayWith(chat, message);
     } catch (error) {
       chats.delete(id);
       throw error;
     }
     return { chatId: id };
+  };
+
+  const endTrial = (chat: Chat | undefined) => {
+    if (!chat?.trial) return;
+    chats.delete(chat.state.id);
+    chat.trial.isOver = true;
+    if (chat.trial.opened) close(chat, chat.trial.opened);
+  };
+
+  const startTrial = async ({ project, agent, skills, text }: Trial) => {
+    checkWords(text);
+    for (const other of chats.values()) endTrial(other);
+    const id = randomUUID();
+    const chat: Chat = {
+      ...createChat({
+        id,
+        project,
+        title: makeTitle(text),
+        items: [],
+        live: '',
+        busy: false,
+        asks: [],
+        running: null,
+        plan: false,
+      }),
+      saved: false,
+      trial: { ...describeTrial(agent, skills.text), isOver: false },
+    };
+    chats.set(id, chat);
+    if (skills.missed.length) {
+      const note = `This agent works without a skill, as it can’t be read: ${skills.missed.join(', ')}.`;
+      const data = { id: randomUUID(), kind: 'note', text: note } as const;
+      tell(chat, { kind: 'item', data });
+    }
+    chat.link = connect(chat, false);
+    try {
+      await say(chat, { text, images: [] }, () => reachTrial(chat));
+    } catch (error) {
+      endTrial(chat);
+      throw error;
+    }
+    return { chatId: id };
+  };
+
+  const sendTrial = async ({ chatId, text }: RequestPayload<'sendTrial'>) => {
+    checkWords(text);
+    const chat = chats.get(chatId);
+    if (!chat?.trial) throw new Error(TRIAL_OVER);
+    await say(chat, { text, images: [] }, () => reachTrial(chat));
   };
 
   const stop = async (chatId: string) => {
@@ -484,7 +595,7 @@ export const createChats = (props: Props) => {
 
   const listOpen = (): OpenChatSchema[] =>
     [...chats.values()]
-      .filter(({ link }) => link)
+      .filter(({ link, trial }) => link && !trial)
       .map(({ state }) => ({
         id: state.id,
         title: state.title,
@@ -512,8 +623,9 @@ export const createChats = (props: Props) => {
     closing = true;
     for (const chat of chats.values()) {
       clearTimeout(chat.rest);
+      endTrial(chat);
       // Told that the app is gone, Claude would work on without it for a while.
-      if (isWorking(chat)) continue;
+      if (chat.trial || isWorking(chat)) continue;
       chat.link?.then((link) => link.close()).catch(() => undefined);
     }
   };
@@ -521,15 +633,18 @@ export const createChats = (props: Props) => {
   return {
     start,
     send: async ({ chatId, ...message }: RequestPayload<'sendMessage'>) =>
-      say(await find(chatId), message),
+      sayWith(refuseTrial(await find(chatId)), message),
     setHow: async (chatId: string, how: HowSchema) => {
       const chat = chats.get(chatId);
-      if (chat) await setHow(chat, how);
+      if (chat) await setHow(refuseTrial(chat), how);
     },
     setPlan: async (chatId: string, plan: boolean) => {
       const chat = chats.get(chatId);
-      if (chat) await setPlan(chat, plan);
+      if (chat) await setPlan(refuseTrial(chat), plan);
     },
+    startTrial,
+    sendTrial,
+    closeTrial: async (chatId: string) => endTrial(chats.get(chatId)),
     stop,
     read,
     listOpen,

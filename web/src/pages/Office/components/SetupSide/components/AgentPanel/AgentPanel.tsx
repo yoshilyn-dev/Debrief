@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 
 import { MascotPicker } from '../MascotPicker/MascotPicker';
 import { MdFile } from '../MdFile/MdFile';
@@ -12,6 +12,7 @@ import { Picker } from '~/components/Picker/Picker';
 import { Problem } from '~/components/Problem/Problem';
 import { MAY, NEW_AGENT } from '~/constants/agents';
 import { chooseMascot } from '~/utils/chooseMascot';
+import { describeUse } from '~/utils/describeUse';
 import { joinWords } from '~/utils/joinWords';
 import { moveBlock } from '~/utils/moveBlock';
 import { nameStep } from '~/utils/nameStep';
@@ -37,16 +38,18 @@ type Props = {
   form: AgentFormSchema;
   isChanged: boolean;
   isSaving: boolean;
-  isRemoving: boolean;
+  isArchiving: boolean;
   problem: { text: string; error: Error } | null;
   onForm: (form: AgentFormSchema) => void;
   onFlow: (flow: FlowSchema) => void;
   onRoute: (route: RouteSchema) => void;
   onSave: () => void;
   onUndo: () => void;
-  onRemove: () => void;
+  onArchive: () => void;
   /** Its own page, where you can change the whole file. */
   onOpen: () => void;
+  tryButton: RefObject<HTMLButtonElement>;
+  onTry: () => void;
   onAllSettings: () => void;
 };
 
@@ -57,15 +60,17 @@ export const AgentPanel = ({
   form,
   isChanged,
   isSaving,
-  isRemoving,
+  isArchiving,
   problem,
   onForm,
   onFlow,
   onRoute,
   onSave,
   onUndo,
-  onRemove,
+  onArchive,
   onOpen,
+  tryButton,
+  onTry,
   onAllSettings,
 }: Props) => {
   const { flow } = setup;
@@ -128,6 +133,15 @@ export const AgentPanel = ({
       <div className='buttons'>
         <button ref={open} type='button' className='button' onClick={onOpen}>
           Open
+        </button>
+        <button
+          ref={tryButton}
+          type='button'
+          className='button line'
+          disabled={isArchiving}
+          onClick={onTry}
+        >
+          Try it
         </button>
         <button
           type='button'
@@ -268,9 +282,11 @@ export const AgentPanel = ({
       {agent.scope === 'project' && (
         <Remove
           what='agent'
-          note='Its md file will be deleted.'
-          disabled={isRemoving}
-          onRemove={onRemove}
+          verb='Archive'
+          about={describeUse(flow.routes, agent.name)}
+          note='It leaves the team and its workflows. You can restore it on the Team page.'
+          disabled={isArchiving}
+          onRemove={onArchive}
         />
       )}
       {(isChanged || problem) && (

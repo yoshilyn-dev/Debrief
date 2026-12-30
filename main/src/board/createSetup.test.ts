@@ -209,17 +209,9 @@ describe('createSetup', () => {
     expect(flow.mascots).toMatchObject({ server: 'builder' });
     expect(flow.mascots.backend).toBeUndefined();
   });
-  it('forgets the looks of an agent you removed', async () => {
-    await setup.startTeam(root);
-    await setup.removeAgent(root, 'backend');
-    const flow = await setup.readFlow(root);
-    expect(JSON.stringify(flow.routes)).not.toContain('backend');
-    expect(flow.mascots.backend).toBeUndefined();
-    expect(flow.mascots.frontend).toBe('painter');
-  });
   it('forgets the place of an agent whose file is gone', async () => {
     await setup.startTeam(root);
-    await agents.remove(root, 'frontend');
+    rmSync((await agents.find(root, 'frontend')).path);
     const { routes, steps } = await setup.readFlow(root);
     expect(JSON.stringify(routes)).not.toContain('frontend');
     expect(routes.flatMap((route) => listProblems(route, steps))).toEqual([]);

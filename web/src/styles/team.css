@@ -406,6 +406,34 @@
 .shelf li:hover {
   background: #2b2b2b;
 }
+.shelf .archived {
+  max-width: min(460px, 100%);
+  padding-right: 12px;
+  cursor: default;
+  touch-action: auto;
+  user-select: auto;
+}
+.archived > :where(span:not(.mascot)) {
+  flex: 1;
+  min-width: 0;
+}
+.archived fieldset {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.archived .button {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.shelf > .problem {
+  max-height: 20vh;
+  margin-bottom: 10px;
+  overflow-y: auto;
+  color: var(--on);
+  scrollbar-color: #3a3a3a transparent;
+  scrollbar-width: thin;
+}
 .shelf li small {
   display: block;
   color: var(--on-quiet);
@@ -563,6 +591,13 @@
   }
   .shelf-head input {
     flex: 1 1 110px;
+  }
+  .shelf .archived {
+    flex-wrap: wrap;
+  }
+  .archived fieldset {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
   }
   /* One row that scrolls, so the steps keep their room. */
   .route-bar .tabs {

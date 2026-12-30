@@ -52,4 +52,15 @@ describe('createVersions', () => {
     expect(saved).toHaveLength(2);
     expect(saved.join()).toContain('"Old"');
   });
+  it('deletes the texts of one file only', async () => {
+    await versions.keep(path, 'Mine');
+    await versions.keep(other, 'Other');
+    await versions.erase(path);
+    await versions.erase(path);
+    expect(await read(path)).toEqual([]);
+    expect(await read(other)).toEqual(['Other']);
+    expect(readdirSync(join(folder, 'agent-versions'))).toHaveLength(1);
+    await versions.keep(path, 'New');
+    expect(await read(path)).toEqual(['New']);
+  });
 });

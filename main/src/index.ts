@@ -14,6 +14,7 @@ import {
 } from 'electron';
 
 import { createAgents } from './agents/createAgents';
+import { createArchive } from './agents/createArchive';
 import { createBoards } from './board/createBoards';
 import { createSetup } from './board/createSetup';
 import { createAsks } from './chats/createAsks';
@@ -198,6 +199,12 @@ const start = async () => {
   const agents = createAgents(CLAUDE_FOLDER, versions);
   const copies = createCopies();
   const setup = createSetup({ agents, copies, userFolder: CLAUDE_FOLDER });
+  const archive = createArchive({
+    folder: app.getPath('userData'),
+    agents,
+    setup,
+    versions,
+  });
   const records = createRecords(app.getPath('userData'));
   const skills = createSkills({
     agents,
@@ -282,6 +289,7 @@ const start = async () => {
     chats,
     asks,
     agents,
+    archive,
     setup,
     skills,
     rules,

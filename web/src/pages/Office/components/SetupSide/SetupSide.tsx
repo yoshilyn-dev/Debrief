@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { type RefObject, useRef } from 'react';
 
 import { AgentPanel } from './components/AgentPanel/AgentPanel';
 import { General } from './components/General/General';
@@ -10,12 +10,13 @@ import { useAgentDrafts } from './hooks/useAgentDrafts';
 
 import type { OpenRule, OpenSkill, SetupTab } from '~/constants/setupTabs';
 import {
-  useDeleteAgent,
+  useArchiveAgent,
   useSaveAgent,
   useSaveFlow,
   useSetupQuery,
 } from '~/hooks/queries/setupQueries';
 import { agentDrafts } from '~/utils/agentDrafts';
+import { chooseMascot } from '~/utils/chooseMascot';
 import { keepSelected, type SetupSelected } from '~/utils/keepSelected';
 import { putRoute } from '~/utils/putRoute';
 import { readAgentForm } from '~/utils/readAgentForm';
@@ -34,6 +35,8 @@ type Props = {
   onSkill: (skill: OpenSkill) => void;
   onRule: (rule: OpenRule) => void;
   onOpen: (agent: string) => void;
+  tryButton: RefObject<HTMLButtonElement>;
+  onTry: (agent: string) => void;
   onDark: (dark: boolean) => void;
 };
 
@@ -49,12 +52,14 @@ export const SetupSide = ({
   onSkill,
   onRule,
   onOpen,
+  tryButton,
+  onTry,
   onDark,
 }: Props) => {
   const { data: setup } = useSetupQuery(project);
   const saveFlow = useSaveFlow(project);
   const saveAgent = useSaveAgent();
-  const remove = useDeleteAgent();
+  const archive = useArchiveAgent();
   const drafts = useAgentDrafts(project);
   const last = useRef<AgentSchema>();
   if (tab === 'skills') {
@@ -109,12 +114,12 @@ export const SetupSide = ({
           form={{ ...readAgentForm(agent), ...changes }}
           isChanged={changes !== null}
           isSaving={saveAgent.isPending}
-          isRemoving={remove.isPending}
+          isArchiving={archive.isPending}
           problem={
             saveAgent.error && saveAgent.variables.was === agent.name
               ? { text: 'It could not be saved.', error: saveAgent.error }
-              : remove.error && remove.variables.name === agent.name
-                ? { text: 'It could not be removed.', error: remove.error }
+              : archive.error && archive.variables.name === agent.name
+                ? { text: 'It could not be archived.', error: archive.error }
                 : null
           }
           onForm={(form) => drafts.write(agent, form)}
@@ -125,9 +130,13 @@ export const SetupSide = ({
             drafts.write(agent, null);
             saveAgent.reset();
           }}
-          onRemove={() =>
-            remove.mutate(
-              { project, name: agent.name },
+          onArchive={() =>
+            archive.mutate(
+              {
+                project,
+                name: agent.name,
+                mascot: chooseMascot(agent.name, flow),
+              },
               {
                 onSuccess: () => {
                   drafts.write(agent, null);
@@ -138,6 +147,8 @@ export const SetupSide = ({
             )
           }
           onOpen={() => onOpen(agent.name)}
+          tryButton={tryButton}
+          onTry={() => onTry(agent.name)}
           onAllSettings={selectNothing}
         />
       ) : step && route ? (
