@@ -153,7 +153,8 @@ describe('createJobs', () => {
     await expect.poll(() => say(id), SOON).toContain('my last words');
     const left = jobs.list().filter(({ state }) => state !== 'running');
     expect(left).toHaveLength(8);
-  });
+    // Ten programs start one after the other, which is slow on Windows.
+  }, 20_000);
 
   it('takes one off the list, and stops it first', async () => {
     const { id } = await run('node forever.cjs');
