@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.7.0 (beta)
+
+### New
+
+- **A page for every agent:** read and change how it works in sections, or edit
+  the whole file. Its rules, skills and settings are there too.
+- **Rules:** write and change your rules files, AGENTS.md and CLAUDE.md. You see
+  which files a rule fits, and choose which agents follow it.
+- **Older versions:** each time an agent or a rules file changes in Debrief, the
+  old text is kept, so you can go back.
+- **Try an agent:** talk to an agent in a test chat before you give it a ticket.
+  It can read the project, but it changes nothing.
+- **Archive instead of remove:** an agent you no longer need goes to the archive.
+  When you restore it, its file, mascot, older versions and its place in your
+  workflows come back.
+- **Outside tools:** choose which MCP servers an agent may use.
+- **A new logo**, and 10 more mascots.
+
+### Better
+
+- **Team page:** the steps are compact rows on a smaller screen, so you see the
+  whole workflow at once.
+
+### Fixed
+
+- Agents now really get the skills you give them. Before, they saw only the name
+  of a skill, or nothing at all.
+
+### Still missing
+
+The same as in 0.2.0, see below.
+
 ## 0.6.0 (beta)
 
 ### New

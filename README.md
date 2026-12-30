@@ -28,6 +28,17 @@ when one is done, finds a problem or gets stuck.
 
 ![A workflow from the first agent to the review, and who helps when one is stuck](docs/setup.png)
 
+**Agents.** Every agent has its own page. Change how it works, try it in a test
+chat that changes nothing, and go back to an older version. One you no longer
+need goes to the archive.
+
+![The page of an agent, next to a test chat with it](docs/agent.png)
+
+**Rules.** Write down how things are done in your project, and choose which
+agents follow it.
+
+![A rules file in sections, with the files it fits](docs/rules.png)
+
 **Skills.** Give your agents skills. Write your own, or find them online and read
 them before you add them. You see when there is a new version.
 
