@@ -18,12 +18,14 @@ export const UsualModel = () => {
   // Your next new chat starts with it too.
   const save = useSetUsualModel((model) => {
     if (!data) return;
-    const { claude } = data.starts;
-    const { effort } = lastHow ?? claude;
-    setLastHow(model ? fitHow({ model, effort }, data) : claude);
+    const same = data.starts.claude ?? data.starts.antigravity;
+    if (!same) return;
+    const { effort } = lastHow ?? same;
+    setLastHow(model ? fitHow({ model, effort }, data) : same);
   });
   if (!data) return null;
   const { models, starts } = data;
+  const same = starts.claude ?? starts.antigravity;
   const wanted = save.isPending ? save.variables : data.usual;
   const chosen = models.some(({ id }) => id === wanted) ? wanted : null;
 
@@ -37,8 +39,10 @@ export const UsualModel = () => {
           options={[
             {
               value: SAME,
-              name: 'Same as Claude Code',
-              about: `Now ${nameModel(starts.claude.model)}`,
+              name: starts.claude
+                ? 'Same as Claude Code'
+                : 'Same as Antigravity',
+              about: same ? `Now ${nameModel(same.model)}` : undefined,
             },
             ...models.map(({ id, name, about, maker }, i) => ({
               ...{ value: id, name, about },

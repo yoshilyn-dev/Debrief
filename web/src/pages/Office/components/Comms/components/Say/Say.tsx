@@ -10,6 +10,7 @@ import { changeDraft, useDraft } from '../../../Chat/hooks/useDraft';
 import { AskSwarm } from '../AskSwarm/AskSwarm';
 import { HowPicker } from '../HowPicker/HowPicker';
 
+import { ClaudeFirst } from '~/components/ClaudeFirst/ClaudeFirst';
 import { MascotPicture } from '~/components/MascotPicture/MascotPicture';
 import { MicButton } from '~/components/MicButton/MicButton';
 import { Picker } from '~/components/Picker/Picker';
@@ -43,7 +44,7 @@ import { EMPTY_DRAFT } from '~/utils/readDrafts';
 import { readSwarm } from '~/utils/readSwarm';
 import type { SetupSchema } from '~shared/board';
 import type { HowSchema } from '~shared/contract';
-import { findMaker, nameMaker } from '~shared/makers';
+import { findMaker, nameMaker, needsClaude } from '~shared/makers';
 import { nameAgent } from '~shared/nameAgent';
 
 type Props = {
@@ -235,6 +236,8 @@ export const Say = ({
         ? 'Type your own answer'
         : `Message ${name}`;
 
+  const said = (needsClaude(problem) ? '' : problem) || speech.error;
+
   return (
     <div className='composer-area say'>
       {request.kind !== 'message' && models.isError && (
@@ -244,7 +247,8 @@ export const Say = ({
           onRetry={models.refetch}
         />
       )}
-      {(problem || speech.error) && <Problem text={problem || speech.error} />}
+      {needsClaude(problem) && <ClaudeFirst />}
+      {said && <Problem text={said} />}
       {asking && swarm && (
         <AskSwarm
           agents={swarm.agents}

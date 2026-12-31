@@ -13,6 +13,7 @@ import { Message } from '../Chat/components/Message/Message';
 import { Status } from '../Chat/components/Status/Status';
 
 import { BackBar } from '~/components/BackBar/BackBar';
+import { ClaudeFirst } from '~/components/ClaudeFirst/ClaudeFirst';
 import { Problem } from '~/components/Problem/Problem';
 import {
   useChatQuery,
@@ -27,6 +28,7 @@ import { explainError } from '~/utils/explainError';
 import { putBack } from '~/utils/putBack';
 import { EMPTY_DRAFT } from '~/utils/readDrafts';
 import type { ChatItem } from '~shared/contract';
+import { needsClaude } from '~shared/makers';
 import { nameAgent } from '~shared/nameAgent';
 
 type Sending = { id: number; text: string; after: number };
@@ -181,7 +183,11 @@ export const TryChat = ({
         )}
       </Feed>
       <div className='composer-area'>
-        {problem && <Problem text={problem} />}
+        {needsClaude(problem) ? (
+          <ClaudeFirst />
+        ) : (
+          problem && <Problem text={problem} />
+        )}
         <Status
           mascot={chooseMascot(agent, setup?.flow)}
           pose={pose}

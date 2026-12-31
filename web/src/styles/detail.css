@@ -140,23 +140,76 @@
   border-radius: 28px;
   background: var(--board);
   color: var(--on);
-  overflow: hidden;
+  overflow: hidden auto;
+  scrollbar-color: #3a3a3a transparent;
+  scrollbar-width: thin;
 }
 .sign-in h1 {
   color: inherit;
   font-size: 64px;
   line-height: 1.1;
 }
+.sign-in h2 {
+  color: inherit;
+}
 .sign-in p {
-  max-width: 40ch;
+  max-width: 48ch;
+}
+.sign-in > p {
   font-size: 17px;
 }
-.sign-in .button {
+.makers {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  width: 100%;
+  max-width: 920px;
+  margin: 14px 0 28px;
+}
+.makers section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 22px 22px;
+  border-radius: 20px;
+  background: #1f1f1f;
+}
+.connect {
+  display: grid;
+  gap: 10px;
+}
+/* Still there, or a screen reader would miss what comes in it. */
+.connect > p:empty {
+  margin-bottom: -10px;
+}
+.makers .connect {
+  flex: 1;
+  align-content: end;
+  margin-top: 8px;
+}
+.connect .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.connect a.button {
+  text-decoration: none;
+}
+.claude-first .connect {
+  flex: 1 1 100%;
+  font-weight: 400;
+}
+.sign-in .button:where(:not(.line)) {
   background: var(--on);
   color: var(--ink);
 }
-.sign-in .button:hover:where(:not(:disabled)) {
+.sign-in .button:hover:where(:not(:disabled, .line)) {
   background: #cfcfca;
+}
+.sign-in .button:disabled {
+  opacity: 0.5;
 }
 .sign-in .problem {
   color: inherit;

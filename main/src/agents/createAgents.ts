@@ -140,12 +140,16 @@ export const createAgents = (
   const keepVersion = async (project: string, name: string, text: string) =>
     versions?.keep((await find(project, name)).path, text);
 
-  const startTeam = async (project: string): Promise<Team> => {
+  const startTeam = async (
+    project: string,
+    /** For the new agents, instead of their usual model and effort. */
+    how: Partial<Pick<AgentFormSchema, 'model' | 'effort'>> = {}
+  ): Promise<Team> => {
     const all = await list(project);
     const team: Team = { places: [], mascots: {} };
     for (const { fits, step, mascot, ...form } of USUAL_TEAM) {
       const known = all.find(({ name }) => fits.test(name))?.name;
-      if (!known) await saveOne(project, form);
+      if (!known) await saveOne(project, { ...form, ...how });
       const agent = known ?? form.name;
       team.places.push({ agent, step });
       team.mascots[agent] = mascot;

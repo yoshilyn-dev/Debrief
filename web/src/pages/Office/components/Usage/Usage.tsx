@@ -4,18 +4,26 @@ import { DayChart } from './components/DayChart/DayChart';
 import { Meter } from './components/Meter/Meter';
 
 import { Problem } from '~/components/Problem/Problem';
+import { useGeminiAccountQuery } from '~/hooks/queries/accountQueries';
 import { useUsageQuery } from '~/hooks/queries/usageQueries';
+import { isGeminiConnected } from '~/utils/isGeminiConnected';
 import { listUsedProjects } from '~/utils/listUsedProjects';
 
 type Props = { marked: string | null };
 
 export const Usage = ({ marked }: Props) => {
   const { data, ...query } = useUsageQuery();
+  const gemini = useGeminiAccountQuery();
   const projects = useMemo(() => listUsedProjects(data?.days ?? []), [data]);
   const now = Date.now();
 
   return (
     <section className='usage' aria-label='Usage'>
+      {isGeminiConnected(gemini.data) && (
+        <p className='only-claude'>
+          This page only counts Claude. What Gemini uses is not in it.
+        </p>
+      )}
       {query.isPending && <p>Counting your tokens.</p>}
       {query.isError && (
         <Problem

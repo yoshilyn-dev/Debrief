@@ -1,11 +1,5 @@
 import type { SetupWay } from '~/utils/setupWays';
-import type { SetupPartSchema, VisibilitySchema } from '~shared/contract';
-
-export const PART_STATES: Record<SetupPartSchema['state'], string> = {
-  mine: 'Changed here',
-  theirs: 'New in the repo',
-  both: 'Changed on both sides',
-};
+import type { VisibilitySchema } from '~shared/contract';
 
 export const READERS: Record<VisibilitySchema, string> = {
   public: 'It is public, so everybody can read it.',

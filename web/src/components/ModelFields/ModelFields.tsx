@@ -1,3 +1,4 @@
+import { ClaudeFirst } from '~/components/ClaudeFirst/ClaudeFirst';
 import { EffortBar } from '~/components/EffortBar/EffortBar';
 import { Picker } from '~/components/Picker/Picker';
 import { EFFORT_TEXT } from '~/constants/efforts';
@@ -6,6 +7,7 @@ import { fitEffort } from '~/utils/fitEffort';
 import { listModelOptions } from '~/utils/listModelOptions';
 import { nameModel } from '~/utils/nameModel';
 import type { AgentFormSchema } from '~shared/board';
+import { findMaker } from '~shared/makers';
 
 const INHERIT = 'inherit';
 
@@ -24,6 +26,10 @@ export const ModelFields = ({ model, effort, onChange }: Props) => {
     [];
   const levels = findLevels(model);
   const isListed = model === INHERIT || list.some(({ id }) => id === model);
+  const isWithoutClaude =
+    model !== INHERIT &&
+    findMaker(model) === 'claude' &&
+    models.data?.starts.claude === null;
   const chooseModel = (model: string) => {
     const supported = findLevels(model);
     onChange({
@@ -56,6 +62,7 @@ export const ModelFields = ({ model, effort, onChange }: Props) => {
           onChange={chooseModel}
         />
       </div>
+      {isWithoutClaude && <ClaudeFirst />}
       {levels.length > 0 && (
         <div className='field across'>
           <span>Effort</span>

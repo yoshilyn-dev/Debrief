@@ -1,6 +1,7 @@
 import { forwardRef, useId } from 'react';
 
-import { PART_STATES, WAYS } from '~/constants/setupRepo';
+import { WAYS } from '~/constants/setupRepo';
+import { describePartState } from '~/utils/describePartState';
 import { nameSetupPart } from '~/utils/nameSetupPart';
 import type { SetupWay } from '~/utils/setupWays';
 import type { SetupPartSchema } from '~shared/contract';
@@ -37,7 +38,7 @@ export const PartRow = forwardRef<HTMLButtonElement, Props>(
           <b className='repo-name'>{name}</b>{' '}
           <small className='repo-note'>
             {here
-              ? describe(isMine, PART_STATES.mine)
+              ? describe(isMine, describePartState('mine', here))
               : isMine
                 ? 'Removed here'
                 : 'Not here'}
@@ -65,7 +66,7 @@ export const PartRow = forwardRef<HTMLButtonElement, Props>(
           <b className='repo-name'>{name}</b>{' '}
           <small id={thereId} className='repo-note'>
             {there
-              ? describe(isTheirs, PART_STATES.theirs)
+              ? describe(isTheirs, describePartState('theirs', here || isMine))
               : isTheirs
                 ? 'Removed in the repo'
                 : 'Not in the repo'}

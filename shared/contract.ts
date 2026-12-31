@@ -13,7 +13,7 @@ import {
   slugSchema,
 } from './board';
 import { EFFORTS } from './efforts';
-import type { Maker } from './makers';
+import { MAKERS, type Maker } from './makers';
 
 export const effortSchema = z.enum(EFFORTS);
 export type EffortSchema = z.infer<typeof effortSchema>;
@@ -70,6 +70,7 @@ const choiceSchema = projectSchema.extend({
   effort: effortSchema.nullish(),
 });
 
+const makerSchema = z.object({ maker: z.enum(MAKERS) });
 const jobIdSchema = z.object({ id: z.uuid() });
 
 export const MAX_SKILL_ABOUT = 1024;
@@ -191,7 +192,12 @@ export const requestSchemas = {
   appVersion: z.undefined(),
   restart: z.undefined(),
   account: z.undefined(),
-  signIn: z.undefined(),
+  /** Gemini is connected when it is both signed in and on. */
+  geminiAccount: z.undefined(),
+  /** Opens the browser, and answers once that is done. */
+  connect: makerSchema,
+  /** Fine when nothing is waiting. */
+  cancelConnect: makerSchema,
   models: z.undefined(),
   antigravity: z.undefined(),
   turnAntigravity: z.object({ on: z.boolean() }),
@@ -794,12 +800,14 @@ export type RequestResult = {
   appVersion: VersionSchema;
   restart: null;
   account: { plan: string | null };
-  signIn: { plan: string | null };
+  geminiAccount: { isInstalled: boolean; isSignedIn: boolean; isOn: boolean };
+  connect: { state: 'connected' | 'unfinished' | 'cancelled' };
+  cancelConnect: null;
   models: {
     models: ModelSchema[];
     start: HowSchema;
-    /** Where each maker starts. Null when it has no models now. */
-    starts: { claude: HowSchema; antigravity: HowSchema | null };
+    /** Where each maker starts. Null when it is not connected. */
+    starts: { claude: HowSchema | null; antigravity: HowSchema | null };
     /** The default you chose. Null is what Claude Code uses. */
     usual: string | null;
   };

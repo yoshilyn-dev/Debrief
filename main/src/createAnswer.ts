@@ -121,7 +121,9 @@ export const createAnswer = (props: Props) => {
     appVersion: props.findVersion,
     restart: () => nothing(props.restart()),
     account: claude.account,
-    signIn: claude.signIn,
+    geminiAccount: claude.geminiAccount,
+    connect: claude.connect,
+    cancelConnect: (which) => nothing(claude.cancelConnect(which)),
     models: claude.models,
     antigravity: claude.antigravity,
     turnAntigravity: ({ on }) => nothing(claude.turnAntigravity(on)),
@@ -227,7 +229,10 @@ export const createAnswer = (props: Props) => {
       await projects.check(project);
       return nothing(agents.keepVersion(project, name, text));
     },
-    startTeam: ({ project }) => setUp(project, () => setup.startTeam(project)),
+    startTeam: ({ project }) =>
+      setUp(project, async () =>
+        setup.startTeam(project, await claude.findTeamHow())
+      ),
 
     listOldSetups: async ({ project }) => {
       await projects.check(project);

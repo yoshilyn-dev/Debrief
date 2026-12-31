@@ -44,6 +44,7 @@ import type {
 import { TABS, type Tab } from '~/constants/tabs';
 import {
   useAccountQuery,
+  useGeminiAccountQuery,
   useModelsQuery,
 } from '~/hooks/queries/accountQueries';
 import { useAppVersionQuery } from '~/hooks/queries/appQueries';
@@ -57,6 +58,7 @@ import { useShortcuts } from '~/hooks/useShortcuts';
 import { useStored } from '~/hooks/useStored';
 import { addOwnCommand } from '~/utils/addOwnCommand';
 import type { Selected } from '~/utils/filterSaid';
+import { isGeminiConnected } from '~/utils/isGeminiConnected';
 import { isSameFolder } from '~/utils/isSameFolder';
 import type { SetupSelected } from '~/utils/keepSelected';
 import type { JumpRow } from '~/utils/listJumps';
@@ -89,6 +91,8 @@ export const Office = () => {
   // Asked for early, because the first message has to say which model it wants.
   useModelsQuery();
   const account = useAccountQuery();
+  const isWithoutClaude = account.data?.plan === null;
+  const gemini = useGeminiAccountQuery(isWithoutClaude);
   const app = useAppVersionQuery();
   const projects = useProjectsQuery();
   const openChats = useOpenChatsQuery();
@@ -143,7 +147,9 @@ export const Office = () => {
     [setLastProject]
   );
 
-  const signedOut = account.data?.plan === null;
+  // A failed check keeps the last answer, so nobody is thrown out by it.
+  const signedOut =
+    isWithoutClaude && gemini.isFetched && !isGeminiConnected(gemini.data);
   const startJump = () => {
     hadFocus.current ??= document.activeElement;
     setJumping(true);

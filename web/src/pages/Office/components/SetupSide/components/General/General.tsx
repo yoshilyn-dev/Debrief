@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { Accounts } from '../Accounts/Accounts';
 import { AntigravitySwitch } from '../AntigravitySwitch/AntigravitySwitch';
 import { MdFile } from '../MdFile/MdFile';
 import { NoticeSwitch } from '../NoticeSwitch/NoticeSwitch';
@@ -130,6 +131,7 @@ export const General = ({
           onChange={({ target }) => onDark(target.checked)}
         />
       </label>
+      <Accounts />
       <AntigravitySwitch />
       <UsualModel />
       <NoticeSwitch />

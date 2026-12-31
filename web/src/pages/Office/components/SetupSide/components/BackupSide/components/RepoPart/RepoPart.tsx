@@ -3,8 +3,8 @@ import { SkillWarnings } from '../../../SkillSide/components/SkillWarnings/Skill
 
 import { BackBar } from '~/components/BackBar/BackBar';
 import { Problem } from '~/components/Problem/Problem';
-import { PART_STATES } from '~/constants/setupRepo';
 import { useSetupItemQuery } from '~/hooks/queries/backupQueries';
+import { describePartState } from '~/utils/describePartState';
 import { describeRemoval } from '~/utils/describeRemoval';
 import { nameSetupPart } from '~/utils/nameSetupPart';
 import type { SetupWay } from '~/utils/setupWays';
@@ -61,7 +61,7 @@ export const RepoPart = ({
         {!removal &&
           item &&
           item.state !== 'same' &&
-          ` ${PART_STATES[item.state]}.`}
+          ` ${describePartState(item.state, part.here)}.`}
       </p>
       {removal && <p>{removal}</p>}
       {isListed && (

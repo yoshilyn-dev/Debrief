@@ -105,8 +105,11 @@ export const createSetup = ({ agents, copies, userFolder }: Props) => {
     return { flow, agents: all, skills, files, ignored, copies: canCopy };
   };
 
-  const startTeam = async (project: string) => {
-    const { places, mascots } = await agents.startTeam(project);
+  const startTeam = async (
+    project: string,
+    how?: Parameters<typeof agents.startTeam>[1]
+  ) => {
+    const { places, mascots } = await agents.startTeam(project, how);
     const flow = await readFlow(project);
     const isUsual = (id: string) => USUAL_STEPS.some((step) => step.id === id);
     const steps = [

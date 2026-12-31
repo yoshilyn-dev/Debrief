@@ -1,38 +1,44 @@
+import { Connect } from '~/components/Connect/Connect';
 import { Mascot } from '~/components/Mascot/Mascot';
-import { Problem } from '~/components/Problem/Problem';
 import { MASCOTS, type MascotName } from '~/constants/mascots';
-import { useSignIn } from '~/hooks/queries/accountQueries';
+import { useLastConnect } from '~/hooks/queries/accountQueries';
 
 const CREW = Object.keys(MASCOTS) as MascotName[];
 
 export const SignIn = () => {
-  const signIn = useSignIn();
-  const waiting = signIn.isPending;
+  const claude = useLastConnect('claude');
+  const gemini = useLastConnect('antigravity');
+  const isWaiting = [claude, gemini].some((last) => last?.status === 'pending');
 
   return (
     <main className='sign-in'>
       <h1>Debrief</h1>
       <p>
-        {waiting
-          ? 'Your browser is open. Finish signing in there, and this window goes on by itself.'
-          : 'It works with your own Claude plan. Sign in once, and it remembers you.'}
+        It works with your own Claude or Gemini account. Connect one to start.
+        You can add the other one later in Setup.
       </p>
-      <button type='button' className='button' onClick={() => signIn.mutate()}>
-        {waiting ? 'Open the browser again' : 'Sign in'}
-      </button>
-      {signIn.isError && (
-        <Problem text='Signing in did not work.' error={signIn.error} />
-      )}
-      {signIn.data?.plan === null && (
-        <Problem text='Signing in was not finished. Try it once more.' />
-      )}
+      <div className='makers'>
+        <section aria-labelledby='connect-claude'>
+          <h2 id='connect-claude'>Claude</h2>
+          <p>Uses your Claude plan. You sign in on Anthropic’s own page.</p>
+          <Connect maker='claude' />
+        </section>
+        <section aria-labelledby='connect-gemini'>
+          <h2 id='connect-gemini'>Gemini</h2>
+          <p>
+            Uses your Google plan. You sign in on Google’s own page. This also
+            adds a small plugin to Antigravity.
+          </p>
+          <Connect maker='antigravity' />
+        </section>
+      </div>
       <div className='crew'>
         {CREW.map((name) => (
           <Mascot
             key={name}
             name={name}
             scale={3}
-            pose={waiting ? 'listen' : 'idle'}
+            pose={isWaiting ? 'listen' : 'idle'}
           />
         ))}
       </div>

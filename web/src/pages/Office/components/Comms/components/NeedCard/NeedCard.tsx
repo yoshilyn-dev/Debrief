@@ -1,6 +1,7 @@
 import { Brief } from '../Brief/Brief';
 import { ThrowAway } from '../ThrowAway/ThrowAway';
 
+import { ClaudeFirst } from '~/components/ClaudeFirst/ClaudeFirst';
 import { Problem } from '~/components/Problem/Problem';
 import { useTicketAction } from '~/hooks/queries/boardQueries';
 import { useFocusBack } from '~/hooks/useFocusBack';
@@ -8,6 +9,7 @@ import { askToGo } from '~/utils/askToGo';
 import { describeUsed } from '~/utils/describeUsed';
 import type { BoardTicket } from '~/utils/findTicketOf';
 import type { StepSchema } from '~shared/board';
+import { needsClaude } from '~shared/makers';
 import { nameAgent } from '~shared/nameAgent';
 import { findKind } from '~shared/routes/findKind';
 
@@ -115,7 +117,11 @@ export const NeedCard = ({
       {need === 'stuck' && (
         <>
           <h3>{`${agent ? nameAgent(agent) : `Ticket ${id}`} got stuck`}</h3>
-          <p className='stuck'>{problem}</p>
+          {needsClaude(problem) ? (
+            <ClaudeFirst />
+          ) : (
+            <p className='stuck'>{problem}</p>
+          )}
           <ThrowAway {...ending}>
             <button
               type='button'

@@ -12,6 +12,9 @@
 .usage p {
   color: var(--on-quiet);
 }
+.usage .only-claude {
+  margin-bottom: 14px;
+}
 .usage-meters {
   display: grid;
   grid-template-columns: 1fr 1fr;

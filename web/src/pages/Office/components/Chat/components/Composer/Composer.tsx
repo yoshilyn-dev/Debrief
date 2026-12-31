@@ -15,6 +15,7 @@ import { CommandMenu } from '../CommandMenu/CommandMenu';
 import { Pictures } from '../Pictures/Pictures';
 import { Status } from '../Status/Status';
 
+import { ClaudeFirst } from '~/components/ClaudeFirst/ClaudeFirst';
 import { EffortBar } from '~/components/EffortBar/EffortBar';
 import { MicButton } from '~/components/MicButton/MicButton';
 import { Picker } from '~/components/Picker/Picker';
@@ -45,7 +46,7 @@ import type {
   HowSchema,
   RequestPayload,
 } from '~shared/contract';
-import { findMaker, type Maker, nameMaker } from '~shared/makers';
+import { findMaker, type Maker, nameMaker, needsClaude } from '~shared/makers';
 
 type Props = {
   chatId: string | null;
@@ -95,6 +96,8 @@ export const Composer = ({
   const model = offered?.models.find(({ id }) => id === how?.model);
   const maker = chatMaker ?? findMaker(how?.model ?? '');
   const isOff = chatMaker === 'antigravity' && offered?.start === null;
+  const isWithoutClaude =
+    (chatMaker === 'claude' && offered?.start === null) || needsClaude(problem);
   useEffect(() => onMaker(maker), [onMaker, maker]);
   const plan = draft.plan ?? chatPlan;
   const setModel = useSetChatModel();
@@ -206,6 +209,7 @@ export const Composer = ({
     submit();
   };
 
+  const said = (needsClaude(problem) ? '' : problem) || speech.error;
   const who = nameMaker(maker);
   const placeholder = chatId ? `Message ${who}` : `What should ${who} do?`;
 
@@ -226,7 +230,8 @@ export const Composer = ({
         />
       )}
       {isOff && <Problem text='Turn on Antigravity in Setup first.' />}
-      {(problem || speech.error) && <Problem text={problem || speech.error} />}
+      {isWithoutClaude && <ClaudeFirst />}
+      {said && <Problem text={said} />}
       <Status
         pose={listening ? 'listen' : pose}
         answered={answered}

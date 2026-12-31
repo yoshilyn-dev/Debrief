@@ -1,6 +1,6 @@
 {
   "name": "office",
-  "version": "0.8.0-beta.6",
+  "version": "0.8.0-beta.7",
   "private": true,
   "license": "MIT",
   "description": "My own window for Claude Code",

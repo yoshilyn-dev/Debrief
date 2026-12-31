@@ -76,6 +76,7 @@ const useAccountCheck = () => {
   // Returning the promise would hold back the error until this is done.
   return () => {
     client.invalidateQueries({ queryKey: ['account'] });
+    client.invalidateQueries({ queryKey: ['antigravity', 'account'] });
   };
 };
 

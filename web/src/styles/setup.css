@@ -134,6 +134,9 @@
 .setup-side .effort-bar i:has(~ i:hover) {
   background: #8a8a86;
 }
+.setup-side .field + .claude-first {
+  margin-top: 12px;
+}
 .setup-side .field + small {
   display: block;
   margin-top: 6px;
@@ -313,6 +316,15 @@
   max-width: 100%;
   color: var(--ink);
   overflow-wrap: anywhere;
+}
+.accounts li p > * {
+  display: block;
+}
+.accounts li b {
+  font-weight: 600;
+}
+.accounts .connect {
+  flex: 1 1 100%;
 }
 .phone ul {
   display: grid;

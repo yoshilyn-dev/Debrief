@@ -2,13 +2,34 @@
 // of steps in JSON. What it did is in its answer. The steps in `later` wait for
 // a message without any.
 const { execSync, spawn } = require('node:child_process');
-const { existsSync, readFileSync, writeFileSync } = require('node:fs');
+const {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+} = require('node:fs');
 const { join } = require('node:path');
 const { createInterface } = require('node:readline');
 
 const [, , plugin, ...args] = process.argv;
 const read = (name) => JSON.parse(readFileSync(join(plugin, name), 'utf8'));
 const print = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
+
+// `calls` says what ran. A test ends the login by writing `yes` or `no` in
+// `login-ends`, and `signed-in` is there while you are signed in.
+const beside = (name) => join(plugin, '..', name);
+const signIn = () => {
+  appendFileSync(beside('calls'), `${args.join(' ')}\n`);
+  if (args.includes('--status')) {
+    process.exit(existsSync(beside('signed-in')) ? 0 : 1);
+  }
+  setInterval(() => {
+    if (!existsSync(beside('login-ends'))) return;
+    const isYes = readFileSync(beside('login-ends'), 'utf8') === 'yes';
+    if (isYes) writeFileSync(beside('signed-in'), '');
+    process.exit(isYes ? 0 : 1);
+  }, 20);
+};
 
 if (args.includes('models')) {
   process.stdout.write('Fetching available models...\n');
@@ -114,4 +135,5 @@ const main = async () => {
   process.exit(0);
 };
 
-main();
+if (args.includes('login')) signIn();
+else main();

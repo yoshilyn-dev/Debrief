@@ -1,4 +1,5 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -8,6 +9,7 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 
 import { cleanEnv } from '../claude/cleanEnv';
+import { createLogin } from '../createLogin';
 import type { createProcesses } from '../createProcesses';
 import type { createStore } from '../createStore';
 
@@ -15,7 +17,7 @@ import { openAntigravity } from './openAntigravity';
 import { removePlugin, writePlugin } from './plugin';
 import { readJson } from './readJson';
 
-import type { ModelSchema } from '~shared/contract';
+import type { ModelSchema, RequestResult } from '~shared/contract';
 import { ANTIGRAVITY } from '~shared/makers';
 
 export const savedSchema = z.object({
@@ -51,12 +53,15 @@ type Props = {
 const GEMINI = join(homedir(), '.gemini');
 const PLUGIN = join(GEMINI, 'config/plugins/debrief');
 const LIST_PATIENCE = 60_000;
+const STATUS_PATIENCE = 30_000;
 const MODEL = /^\S+\t(.+)$/;
 const NOT_ON = 'Turn on Antigravity in Setup first.';
 const NOT_FOUND =
-  'Debrief can’t find agy, Google’s tool for the terminal. The Antigravity app is not enough. Install the Antigravity CLI from antigravity.google, run agy once to sign in, and turn this on again.';
+  'Debrief can’t find agy, Google’s tool for the terminal. The Antigravity app is not enough. Connect Gemini under Accounts in Setup, which shows how to install it.';
 const NOT_SIGNED_IN =
-  'Antigravity gave no models. Run agy in a terminal, sign in with Google, and try again.';
+  'Antigravity gave no models. Look under Accounts in Setup if Gemini is still connected, and try again.';
+const NOT_CHECKED =
+  'agy could not say if you are signed in with Google. Try again.';
 const BUSY = 'Antigravity is still working. Try again once it is done.';
 
 /** Without API keys, it always runs on your Google plan. */
@@ -82,10 +87,30 @@ export const createAntigravity = async ({ store, processes, place }: Props) => {
   let { on } = await store.read();
   let working = 0;
 
+  const findProgram = () =>
+    place ? [place.program].find((file) => existsSync(file)) : findAgy();
   const find = () => {
-    const program = place?.program ?? findAgy();
+    const program = findProgram();
     if (!program) throw new Error(NOT_FOUND);
     return { program, args: place?.args ?? [] };
+  };
+
+  const login = createLogin(processes.add);
+  /** Only its exit code counts, so nothing of your account is ever read. */
+  const isSignedIn = async () => {
+    const { program, args } = find();
+    const child = processes.add(
+      spawn(program, [...args, 'login', '--status'], {
+        env,
+        cwd: homedir(),
+        stdio: 'ignore',
+        windowsHide: true,
+        timeout: STATUS_PATIENCE,
+      })
+    );
+    const [code] = await once(child, 'exit').catch(() => [null]);
+    if (code === null) throw new Error(NOT_CHECKED);
+    return code === 0;
   };
 
   const list = async (): Promise<ModelSchema[]> => {
@@ -119,9 +144,47 @@ export const createAntigravity = async ({ store, processes, place }: Props) => {
     return found;
   };
 
+  const turn = async (next: boolean) => {
+    if (next) {
+      await list();
+      await writePlugin(plugin);
+      await store.change((saved) => ({ ...saved, on: true }));
+      on = true;
+      return;
+    }
+    if (working) throw new Error(BUSY);
+    on = false;
+    try {
+      await removePlugin(plugin);
+      await store.change((saved) => ({ ...saved, on: false }));
+    } catch (error) {
+      on = true;
+      throw error;
+    }
+  };
+
   if (on) await writePlugin(plugin).catch((error) => console.error(error));
 
   return {
+    account: async (): Promise<RequestResult['geminiAccount']> => {
+      const isInstalled = Boolean(findProgram());
+      return {
+        isInstalled,
+        isSignedIn: isInstalled && (await isSignedIn()),
+        isOn: on,
+      };
+    },
+    connect: async () => {
+      const state = await login.start(async (run) => {
+        if (await isSignedIn()) return 'connected';
+        const { program, args } = find();
+        await run(program, [...args, 'login'], { env, cwd: homedir() });
+        return (await isSignedIn()) ? 'connected' : 'unfinished';
+      });
+      if (state === 'connected') await turn(true);
+      return state;
+    },
+    cancelConnect: login.cancel,
     isOn: () => on,
     models: async () => (on ? list() : []),
     /** The model you use in `agy` itself. */
@@ -140,24 +203,7 @@ export const createAntigravity = async ({ store, processes, place }: Props) => {
         return { on, problem: error instanceof Error ? error.message : '' };
       }
     },
-    turn: async (next: boolean) => {
-      if (next) {
-        await list();
-        await writePlugin(plugin);
-        await store.change((saved) => ({ ...saved, on: true }));
-        on = true;
-        return;
-      }
-      if (working) throw new Error(BUSY);
-      on = false;
-      try {
-        await removePlugin(plugin);
-        await store.change((saved) => ({ ...saved, on: false }));
-      } catch (error) {
-        on = true;
-        throw error;
-      }
-    },
+    turn,
     open: (options: Options, isOwnCopy: boolean) =>
       openAntigravity({
         ...{ options, isOwnCopy, processes, env, prepare },

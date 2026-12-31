@@ -1,5 +1,3 @@
-import { type ChildProcess, spawn } from 'node:child_process';
-import { once } from 'node:events';
 import { homedir } from 'node:os';
 
 import {
@@ -9,6 +7,8 @@ import {
   resolveSettings,
   type SDKMessage,
 } from '@anthropic-ai/claude-agent-sdk';
+
+import { createLogin, type Track } from '../createLogin';
 
 import { cleanEnv } from './cleanEnv';
 import { createInput } from './createInput';
@@ -22,10 +22,8 @@ import {
   type HowSchema,
   type ModelSchema,
 } from '~shared/contract';
+import { CONNECT_CLAUDE } from '~shared/makers';
 
-const SIGN_IN_PATIENCE = 5 * 60_000;
-
-type Track = <T extends ChildProcess>(child: T) => T;
 /** What an open chat or run needs, whoever made the model. */
 export type Link = {
   query: AsyncIterable<SDKMessage> &
@@ -74,7 +72,7 @@ export const createClaude = (track: Track) => {
       lastWords: program.lastWords,
       checkPlan: async () => {
         if (await readPlan(running)) return;
-        throw new Error('Sign in with your Claude plan first.');
+        throw new Error(CONNECT_CLAUDE);
       },
       close: () => {
         input.close();
@@ -97,28 +95,20 @@ export const createClaude = (track: Track) => {
 
   const account = async () => ({ plan: await ask(readPlan) });
 
-  let signingIn: ChildProcess | undefined;
-  const signIn = async () => {
-    signingIn?.kill();
-    const child = track(
-      spawn(findProgram(), ['auth', 'login', '--claudeai'], {
-        env,
-        stdio: 'ignore',
-        windowsHide: true,
-        timeout: SIGN_IN_PATIENCE,
-      })
-    );
-    signingIn = child;
-    await once(child, 'exit');
-    return account();
-  };
+  const login = createLogin(track);
+  const connect = () =>
+    login.start(async (run) => {
+      await run(findProgram(), ['auth', 'login', '--claudeai'], { env });
+      return (await account()).plan ? 'connected' : 'unfinished';
+    });
 
+  /** None without a plan. */
   const models = async (): Promise<{
     models: ModelSchema[];
     start: HowSchema;
   }> => {
     const [all, settings] = await Promise.all([
-      ask((q) => q.supportedModels()),
+      ask(async (q) => ((await readPlan(q)) ? q.supportedModels() : [])),
       resolveSettings({ cwd: homedir() }).catch(() => null),
     ]);
     const list = all
@@ -163,5 +153,8 @@ export const createClaude = (track: Track) => {
 
   const open = (options: Options): Link => openQuery(options);
 
-  return { open, account, signIn, models, usage, commands, servers };
+  return {
+    ...{ open, account, connect, cancelConnect: login.cancel },
+    ...{ models, usage, commands, servers },
+  };
 };

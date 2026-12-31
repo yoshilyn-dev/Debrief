@@ -9,6 +9,7 @@ import { askToGo } from '~/utils/askToGo';
 import type { BoardTicket } from '~/utils/findTicketOf';
 import { joinWords } from '~/utils/joinWords';
 import type { StepSchema } from '~shared/board';
+import { needsClaude } from '~shared/makers';
 import { nameAgent } from '~shared/nameAgent';
 import { findKind } from '~shared/routes/findKind';
 
@@ -78,6 +79,9 @@ export const Waiting = ({ project, ticket, steps, onChanges }: Props) => {
           <h3>{need === 'limit' ? 'Shall I go on?' : `${who} got stuck`}</h3>
           <p>{title}</p>
           <p className='stuck'>{problem}</p>
+          {needsClaude(problem) && (
+            <p>Connect Claude in Debrief on your computer, then try again.</p>
+          )}
           <div className='buttons'>
             {renderButton(
               'retryTicket',

@@ -1,21 +1,64 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type MutationState,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { askOffice } from '~/services/officeService';
+import type { RequestResult } from '~shared/contract';
+import type { Maker } from '~shared/makers';
 
-export const useAccountQuery = () =>
+type Connected = RequestResult['connect'];
+
+export const useAccountQuery = (refetchOnMount: boolean | 'always' = true) =>
   useQuery({
     queryKey: ['account'],
     queryFn: () => askOffice('account', undefined),
     staleTime: Infinity,
+    refetchOnMount,
   });
 
-export const useSignIn = () => {
+export const useGeminiAccountQuery = (enabled = true) =>
+  useQuery({
+    queryKey: ['antigravity', 'account'],
+    queryFn: () => askOffice('geminiAccount', undefined),
+    enabled,
+  });
+
+export const useConnect = (maker: Maker) => {
   const client = useQueryClient();
+  const refresh = (...queryKey: string[]) =>
+    client.invalidateQueries({ queryKey });
   return useMutation({
-    mutationFn: () => askOffice('signIn', undefined),
-    onSuccess: () => client.invalidateQueries(),
+    mutationKey: ['connect', maker],
+    /** True when you are signed in already, so no browser opens. */
+    mutationFn: (_isSignedIn: boolean) => askOffice('connect', { maker }),
+    onSettled: (answer) => {
+      if (answer?.state !== 'connected') {
+        // Not waited for, or Connect would come back seconds after Cancel.
+        refresh('account');
+        refresh('antigravity', 'account');
+        return;
+      }
+      if (maker === 'claude') return client.invalidateQueries();
+      return Promise.all([refresh('antigravity'), refresh('models')]);
+    },
   });
 };
+
+/** The last try for this maker, also when it began somewhere else. */
+export const useLastConnect = (maker: Maker) =>
+  useMutationState({
+    filters: { mutationKey: ['connect', maker] },
+    select: ({ state }) => state as MutationState<Connected, Error, boolean>,
+  }).at(-1);
+
+export const useCancelConnect = (maker: Maker) =>
+  useMutation({
+    mutationFn: () => askOffice('cancelConnect', { maker }),
+  });
 
 export const useModelsQuery = () =>
   useQuery({

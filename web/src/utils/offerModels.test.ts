@@ -25,6 +25,11 @@ describe('offerModels', () => {
       ...{ models: [sonnet], start: claude },
     });
   });
+  it('has no start for an old Claude chat without Claude', () => {
+    const starts = { claude: null, antigravity: start };
+    const only = { ...all, models: [fake], starts };
+    expect(offerModels(only, 'claude')).toEqual({ models: [], start: null });
+  });
   it('has no start once Antigravity is off', () => {
     const starts = { claude, antigravity: null };
     const off = { ...all, models: [sonnet], starts };

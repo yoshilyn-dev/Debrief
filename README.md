@@ -62,8 +62,8 @@ There is no public download yet.
 
 ## Run from source
 
-You need 64-bit Windows, Node.js, Git and a Claude plan. In a clone of this
-repository:
+You need 64-bit Windows, Node.js, Git, and a Claude plan or a Google plan with
+Gemini. In a clone of this repository:
 
 ```sh
 npm install
@@ -81,14 +81,16 @@ While you work on the app itself, use `npm run dev` instead.
 
 ### Antigravity
 
-Antigravity is optional. With it, your agents and chats can also use the Gemini
-models of your Google plan, next to Claude.
+With Antigravity, your agents and chats can use the Gemini models of your Google
+plan. You can use them next to Claude, or without it.
 
 1. Install the Antigravity CLI from
    [antigravity.google](https://antigravity.google). The Antigravity app alone is
    not enough.
-2. Run `agy` once in a terminal and sign in with Google.
-3. In Debrief, open **Setup** and turn on **Antigravity**.
+2. In Debrief, choose **Connect** at **Gemini**. You see it on the first screen,
+   and later in **Setup**, under **Accounts**.
+3. Sign in on Google's page in your browser. Debrief goes on by itself, and turns
+   Antigravity on. It never sees your password.
 
 - **The plugin:** turning it on adds a small plugin called `debrief` to
   Antigravity, in `~/.gemini/config/plugins`. Through it, Debrief checks every

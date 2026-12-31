@@ -57,6 +57,7 @@ describe('createRemoteAnswer', () => {
     ...['listRuleVersions', 'keepRuleVersion', 'countRuleMatches'],
     ...['listMcpServers'],
     ...['antigravity', 'turnAntigravity', 'setUsualModel'],
+    ...['geminiAccount', 'connect', 'cancelConnect'],
     ...['archiveAgent', 'listArchivedAgents', 'restoreArchivedAgent'],
     ...['deleteArchivedAgent', 'startTrial', 'sendTrial', 'closeTrial'],
     ...['listOldSetups', 'keepSetup', 'readOldSetup', 'restoreOldSetup'],
@@ -67,7 +68,8 @@ describe('createRemoteAnswer', () => {
     expect(requestSchemas).toHaveProperty(name);
     const skill = { project: SHOP, scope: 'project', name: 'pixels' };
     const rule = { path: 'AGENTS.md', patterns: ['src/**'] };
-    const texts = { about: 'Hi', before: 'Hi', text: 'Hi' };
+    const maker = 'antigravity';
+    const texts = { maker, about: 'Hi', before: 'Hi', text: 'Hi' };
     const link = { url: 'https://github.com/a/b', branch: 'main' };
     const setup = { ...link, shared: null, id: 'AGENTS.md' };
     const payload = { ...skill, ...rule, ...texts, ...setup };

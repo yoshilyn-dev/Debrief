@@ -103,6 +103,20 @@ describe('createAgents', () => {
     });
     expect(await agents.startTeam(project)).toEqual({ places, mascots });
   });
+  it('gives only the new agents another model', async () => {
+    const other = mkdtempSync(join(tmpdir(), 'office-team-'));
+    await agents.save(other, {
+      ...{ name: 'backend', model: 'opus', effort: null, job: 'B' },
+      ...{ may: ['read'], skills: [], reads: [] },
+    });
+    await agents.startTeam(other, { model: 'inherit', effort: null });
+    const all = await agents.list(other);
+    expect(all.find(({ name }) => name === 'backend')?.model).toBe('opus');
+    expect(await agents.find(other, 'translator')).toMatchObject({
+      ...{ model: 'inherit', effort: null, may: ['read'] },
+    });
+    rmSync(other, { recursive: true });
+  });
 
   const fileOf = (name: string) => join(project, `.claude/agents/${name}.md`);
   const listTexts = async (name: string) =>

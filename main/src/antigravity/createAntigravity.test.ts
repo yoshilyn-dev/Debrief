@@ -315,10 +315,77 @@ it('turns on and off, and keeps the default', async () => {
 
 it('stays off and says what to do when there are no models', async () => {
   const makers = await start(join(root, 'nothing.exe'));
-  await expect(makers.turnAntigravity(true)).rejects.toThrow('sign in');
+  await expect(makers.turnAntigravity(true)).rejects.toThrow(
+    'Accounts in Setup'
+  );
   expect(await makers.antigravity()).toEqual({ on: false, problem: '' });
   expect(existsSync(plugin)).toBe(false);
   expect((await makers.models()).models).toEqual(own.models);
+});
+
+const beside = (name: string) => join(plugin, '..', name);
+const listCalls = () =>
+  existsSync(beside('calls'))
+    ? readFileSync(beside('calls'), 'utf8').trim().split('\n')
+    : [];
+const GEMINI = { maker: 'antigravity' } as const;
+
+it('signs in, checks it and turns Antigravity on', async () => {
+  const makers = await start();
+  const none = { isInstalled: true, isSignedIn: false, isOn: false };
+  expect(await makers.geminiAccount()).toEqual(none);
+  writeFileSync(beside('login-ends'), 'yes');
+  expect(await makers.connect(GEMINI)).toEqual({ state: 'connected' });
+  const status = 'login --status';
+  expect(listCalls()).toEqual([status, status, 'login', status]);
+  const all = { isInstalled: true, isSignedIn: true, isOn: true };
+  expect(await makers.geminiAccount()).toEqual(all);
+  expect(existsSync(join(plugin, 'plugin.json'))).toBe(true);
+});
+
+it('opens no browser when you are signed in already', async () => {
+  const makers = await start();
+  writeFileSync(beside('signed-in'), '');
+  expect(await makers.connect(GEMINI)).toEqual({ state: 'connected' });
+  expect(listCalls()).toEqual(['login --status']);
+  expect((await makers.geminiAccount()).isOn).toBe(true);
+});
+
+it('stays off when you do not finish, or cancel', async () => {
+  const makers = await start();
+  const connecting = makers.connect(GEMINI);
+  await vi.waitFor(() => expect(listCalls()).toContain('login'), 10_000);
+  makers.cancelConnect(GEMINI);
+  expect(await connecting).toEqual({ state: 'cancelled' });
+  writeFileSync(beside('login-ends'), 'no');
+  expect(await makers.connect(GEMINI)).toEqual({ state: 'unfinished' });
+  expect((await makers.geminiAccount()).isOn).toBe(false);
+});
+
+it('opens no browser after a cancel during the first check', async () => {
+  const makers = await start();
+  const connecting = makers.connect(GEMINI);
+  makers.cancelConnect(GEMINI);
+  expect(await connecting).toEqual({ state: 'cancelled' });
+  await vi.waitFor(() => expect(listCalls()).toHaveLength(1), 10_000);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(listCalls()).toEqual(['login --status']);
+});
+
+it('starts nothing without agy', async () => {
+  const makers = await start(join(root, 'nothing.exe'));
+  expect(await makers.geminiAccount()).toEqual({
+    ...{ isInstalled: false, isSignedIn: false, isOn: false },
+  });
+  await expect(makers.connect(GEMINI)).rejects.toThrow('can’t find agy');
+});
+
+it('says so when the check itself fails', async () => {
+  // It is there, but it is no program.
+  const file = join(folder, 'agy.exe');
+  writeFileSync(file, 'x');
+  const makers = await start(file);
+  await expect(makers.geminiAccount()).rejects.toThrow();
 });
 
 const runHook = async (command: string, env: object) => {

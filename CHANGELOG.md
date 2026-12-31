@@ -17,6 +17,9 @@
 - **Antigravity, if you want it:** turn it on in Setup to use the Gemini models
   of your Google plan next to Claude, for your agents and in your chats. You
   choose which model is the default.
+- **Connect Claude or Gemini:** sign in to either one from the first screen,
+  without a terminal. One is enough. **Setup** has a new **Accounts** part, where
+  you see what is connected and add the other one.
 
 ### Better
 
