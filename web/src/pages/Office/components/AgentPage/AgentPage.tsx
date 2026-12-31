@@ -9,6 +9,7 @@ import { AgentWork } from './components/AgentWork/AgentWork';
 import { Ticks } from './components/Ticks/Ticks';
 
 import { BackBar } from '~/components/BackBar/BackBar';
+import { MakerLogo } from '~/components/MakerLogo/MakerLogo';
 import { Mascot } from '~/components/Mascot/Mascot';
 import { Problem } from '~/components/Problem/Problem';
 import { Tabs } from '~/components/Tabs/Tabs';
@@ -16,6 +17,7 @@ import { AGENT_TABS, type AgentTab } from '~/constants/agents';
 import { useRulesQuery } from '~/hooks/queries/ruleQueries';
 import { useSkillsQuery } from '~/hooks/queries/skillQueries';
 import { useAgentFile } from '~/hooks/useAgentFile';
+import { useFindMaker } from '~/hooks/useFindMaker';
 import { agentDrafts } from '~/utils/agentDrafts';
 import { chooseMascot } from '~/utils/chooseMascot';
 import { hasTop } from '~/utils/hasTop';
@@ -47,6 +49,7 @@ export const AgentPage = ({
 }: Props) => {
   const file = useAgentFile(project, name);
   const { setup, query, agent, before, text, isSaving, change } = file;
+  const maker = useFindMaker()(agent?.model);
   const skills = useSkillsQuery(project);
   const rules = useRulesQuery(project);
   const [tab, setTab] = useState<AgentTab>('work');
@@ -89,7 +92,10 @@ export const AgentPage = ({
         {setup && agent && (
           <>
             <Mascot name={chooseMascot(agent.name, setup.flow)} scale={1.5} />
-            <h2>{nameAgent(agent.name)}</h2>
+            <h2>
+              {nameAgent(agent.name)}
+              {maker && <MakerLogo maker={maker} isOfAgent />}
+            </h2>
             <button
               ref={tryButton}
               type='button'

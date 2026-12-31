@@ -8,7 +8,14 @@ const MOST_SAID = 300;
 type Run = TicketSchema['runs'][number];
 type Word = { id: string; at: number } & (
   | { kind: 'said'; said: SaidSchema }
-  | { kind: 'chat'; said?: never; chatId: string; agent: string; text: string }
+  | {
+      kind: 'chat';
+      said?: never;
+      chatId: string;
+      agent: string;
+      maker: Run['maker'];
+      text: string;
+    }
 );
 type Move = { id: string; at: number; kind: 'move'; from: string; to: string };
 export type TimelineItem = Word | Move;
@@ -61,13 +68,14 @@ export const buildTimeline = ({ ticket, said, chats }: Props) => {
         kind: 'said' as const,
         said: one,
       })),
-    ...saved.flatMap(({ run: { agent, chatId }, chat }) =>
+    ...saved.flatMap(({ run: { agent, chatId, maker }, chat }) =>
       (chat?.lines ?? []).map(({ id, at, text }) => ({
         id: `${chatId} ${id}`,
         at,
         kind: 'chat' as const,
         chatId,
         agent,
+        maker,
         text,
       }))
     ),

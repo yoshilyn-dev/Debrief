@@ -1,4 +1,5 @@
 import { Connect } from '~/components/Connect/Connect';
+import { MakerLogo } from '~/components/MakerLogo/MakerLogo';
 import { Problem } from '~/components/Problem/Problem';
 import {
   useAccountQuery,
@@ -18,7 +19,10 @@ export const Accounts = () => {
       <ul>
         <li>
           <p>
-            <b>Claude</b>
+            <b>
+              <MakerLogo maker='claude' />
+              Claude
+            </b>
             <small>
               {claude.isPending
                 ? 'Checking…'
@@ -38,7 +42,10 @@ export const Accounts = () => {
         </li>
         <li>
           <p>
-            <b>Gemini</b>
+            <b>
+              <MakerLogo maker='antigravity' />
+              Gemini
+            </b>
             <small>
               {gemini.isPending
                 ? 'Checking…'

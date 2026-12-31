@@ -1,6 +1,7 @@
 import { Answer } from '../Answer/Answer';
 import { Waiting } from '../Waiting/Waiting';
 
+import { MakerLogo } from '~/components/MakerLogo/MakerLogo';
 import { Mascot } from '~/components/Mascot/Mascot';
 import type { Screen } from '~/hooks/useScreens';
 import { chooseMascot } from '~/utils/chooseMascot';
@@ -18,6 +19,7 @@ export const NeedCard = ({ need, projectName, onOpen }: Props) => {
   const { board, id, agent, ticket, ask } = need;
   const { project, flow } = board;
   const name = nameAgent(agent);
+  const maker = ticket?.runs.findLast((run) => run.agent === agent)?.maker;
   const place = projectName ? `${projectName}, ticket ${id}` : `Ticket ${id}`;
 
   return (
@@ -31,6 +33,7 @@ export const NeedCard = ({ need, projectName, onOpen }: Props) => {
           <Mascot name={chooseMascot(agent, flow)} pose='ask' scale={1} />
         </span>
         <b>{name}</b>
+        {maker && <MakerLogo maker={maker} isOfAgent />}
         <span>{place}</span>
       </button>
       {ask ? (

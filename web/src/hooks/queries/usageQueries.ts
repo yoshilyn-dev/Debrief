@@ -7,4 +7,6 @@ export const useUsageQuery = () =>
     queryKey: ['usage'],
     queryFn: () => askOffice('usage', undefined),
     staleTime: 60_000,
+    // A chat you just had has to be in it.
+    refetchOnMount: 'always',
   });

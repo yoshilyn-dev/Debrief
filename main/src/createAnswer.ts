@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { createAgents } from './agents/createAgents';
 import type { createArchive } from './agents/createArchive';
+import { GEMINI_FOLDER } from './antigravity/geminiFolder';
 import type { createBoards } from './board/createBoards';
 import type { createSetup } from './board/createSetup';
 import type { createAsks } from './chats/createAsks';
@@ -116,6 +117,11 @@ export const createAnswer = (props: Props) => {
   const readUsage = createUsage({
     folder: join(CLAUDE_FOLDER, 'projects'),
     askLimits: claude.usage,
+    gemini: {
+      folder: GEMINI_FOLDER,
+      listTalks: claude.listTalks,
+      askLimits: claude.geminiLimits,
+    },
   });
   const handlers: Handlers = {
     appVersion: props.findVersion,

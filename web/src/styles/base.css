@@ -23,6 +23,10 @@
 :root {
   --added: #17672f;
   --removed: #ab2323;
+  --claude: #d97757;
+  --gemini-1: #4285f4;
+  --gemini-2: #9b72cb;
+  --gemini-3: #d96570;
   --menu: #2b2b2b;
   --menu-active: #3a3a3a;
   --sans: "Geist Variable", system-ui, sans-serif;
@@ -188,6 +192,21 @@ canvas,
 .problem p {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* As high as the text it stands next to. */
+.maker-logo {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+/* After the name of an agent, and before the word Claude or Gemini. */
+.maker-logo[role="img"] {
+  margin-left: 0.4em;
+}
+:is(h2, b) > .maker-logo[aria-hidden="true"] {
+  margin-right: 0.45em;
 }
 
 /* For screen readers only */

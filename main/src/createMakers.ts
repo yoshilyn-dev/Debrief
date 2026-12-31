@@ -81,8 +81,9 @@ export const createMakers = async ({ claude, file, ...rest }: Props) => {
     ...claude,
     account,
     models,
-    /** Null without Claude, as only Claude has limits here. */
+    /** Null without Claude. The board pauses at these limits only. */
     usage: async () => ((await findClaude()) ? claude.usage() : null),
+    geminiLimits: antigravity.limits,
     connect,
     cancelConnect: ({ maker }: RequestPayload<'cancelConnect'>) =>
       maker === 'claude' ? claude.cancelConnect() : antigravity.cancelConnect(),

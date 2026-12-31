@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
+import { readMarked } from './readMarked';
+
 const MARK = '"type":"assistant"';
-const LINE_END = 10;
 
 const lineSchema = z
   .object({
@@ -29,27 +30,10 @@ const lineSchema = z
       (usage.cache_creation_input_tokens ?? 0) +
       usage.output_tokens,
   }));
-export type Spent = z.infer<typeof lineSchema>;
-
-const readLine = (line: string): Spent[] => {
-  try {
-    const { data } = lineSchema.safeParse(JSON.parse(line));
-    return data ? [data] : [];
-  } catch {
-    return [];
-  }
+export type Spent = Omit<z.infer<typeof lineSchema>, 'cwd'> & {
+  /** Null when nobody knows it. */
+  cwd: string | null;
 };
 
-/** Chats can be 100 MB, so only the lines that can count are parsed. */
-export const readTokens = (chat: Buffer): Spent[] => {
-  const spent: Spent[] = [];
-  let at = chat.indexOf(MARK);
-  while (at >= 0) {
-    const start = chat.lastIndexOf(LINE_END, at) + 1;
-    const next = chat.indexOf(LINE_END, at);
-    const end = next < 0 ? chat.length : next;
-    spent.push(...readLine(chat.toString('utf8', start, end)));
-    at = chat.indexOf(MARK, end);
-  }
-  return spent;
-};
+export const readTokens = (chat: Buffer): Spent[] =>
+  readMarked(chat, MARK, lineSchema);

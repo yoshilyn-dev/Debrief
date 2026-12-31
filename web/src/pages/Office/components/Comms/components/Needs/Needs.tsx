@@ -57,6 +57,7 @@ export const Needs = ({
         <Speaker
           key={key}
           agent={agent}
+          maker={ticket.runs.findLast((run) => run.agent === agent)?.maker}
           mascot={chooseMascot(agent, flow)}
           pose='ask'
           to='you'

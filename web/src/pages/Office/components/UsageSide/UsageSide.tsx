@@ -7,6 +7,7 @@ import { formatTokens } from '~/utils/formatTokens';
 import { listUsedModels } from '~/utils/listUsedModels';
 import { listUsedProjects } from '~/utils/listUsedProjects';
 import { nameUsageDay } from '~/utils/nameUsageDay';
+import { splitTokens } from '~/utils/splitTokens';
 
 const MOST = 7;
 
@@ -26,7 +27,7 @@ export const UsageSide = ({ marked, onMark }: Props) => {
   const shown = projects.filter(
     ({ path }, index) => index < MOST || path === marked
   );
-  const all = projects.reduce((sum, { tokens }) => sum + tokens, 0);
+  const all = data?.days.reduce((sum, { tokens }) => sum + tokens, 0) ?? 0;
   const rest = shown.reduce((sum, { tokens }) => sum - tokens, all);
   const used = data?.days.filter(({ tokens }) => tokens).toReversed() ?? [];
 
@@ -34,11 +35,15 @@ export const UsageSide = ({ marked, onMark }: Props) => {
     <section className='detail usage-side' aria-label='Where it went'>
       <h2>Where it went</h2>
       {data && !all && (
-        <p>Your projects will be here once you have talked to Claude.</p>
+        <p>
+          Your projects will be here once you have talked to Claude or Gemini.
+        </p>
       )}
       {all > 0 && (
         <>
-          <p>Click a project to see its days in the chart.</p>
+          {projects.length > 0 && (
+            <p>Click a project to see its days in the chart.</p>
+          )}
           <h3>By project, last 30 days</h3>
           <ul className='shares'>
             {shown.map(({ path, name, tokens }) => (
@@ -63,8 +68,8 @@ export const UsageSide = ({ marked, onMark }: Props) => {
             ))}
           </ul>
           <p className='note'>
-            Tokens are counted from the chats on this computer, without the text
-            Claude reads again.
+            Tokens are counted from the chats on this computer, without text
+            that is read again from the cache.
           </p>
           <button
             type='button'
@@ -79,16 +84,21 @@ export const UsageSide = ({ marked, onMark }: Props) => {
               <thead>
                 <tr>
                   <th scope='col'>Day</th>
-                  <th scope='col'>Tokens</th>
+                  <th scope='col'>Claude</th>
+                  <th scope='col'>Gemini</th>
                 </tr>
               </thead>
               <tbody>
-                {used.map(({ day, tokens }) => (
-                  <tr key={day}>
-                    <td>{nameUsageDay(day, now)}</td>
-                    <td>{formatTokens(tokens)}</td>
-                  </tr>
-                ))}
+                {used.map((each) => {
+                  const { claude, gemini } = splitTokens(each);
+                  return (
+                    <tr key={each.day}>
+                      <td>{nameUsageDay(each.day, now)}</td>
+                      <td>{formatTokens(claude)}</td>
+                      <td>{formatTokens(gemini)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

@@ -23,6 +23,18 @@
 
 ### Better
 
+- **Claude or Gemini at a glance:** their logo is next to your agents, to every
+  new message in the comms, to the models you choose from, and in **Accounts**.
+- **One bar for Gemini too:** a Gemini model is in the list once, and you pick
+  its level with the same **Effort** bar as for Claude. The bar is orange for
+  Claude, and blue to pink for Gemini.
+- **Fewer questions from Gemini:** a command that only looks, like listing files or
+  `git diff`, no longer asks you first. All other commands still do.
+- **Claude and Gemini on the Usage page:** both are next to each other with their
+  limits, and each day in the chart shows which of the two spent the tokens.
+- **It remembers your route:** a new ticket starts on the route you last sent one
+  with, for each project.
+- **Times like 3:00 PM:** the Usage page says this way when a limit starts again.
 - **One way back:** everything you open has the same button at its top left. It
   says where it goes, and it stays in view while you scroll.
 - **Soft buttons:** a button fades and lifts a little when you point at it, and
@@ -40,7 +52,6 @@
 - `/` commands, and an "always" button when it asks for a command.
 - Chats you had in Antigravity itself, and what you add there to a chat from
   Debrief.
-- The Usage page, which is only about Claude.
 
 ## 0.7.0 (beta)
 

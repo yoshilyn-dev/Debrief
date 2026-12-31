@@ -339,6 +339,27 @@ describe('createBoards', () => {
     expect((await at('translator', 1)).options.model).toBe('opus');
   });
 
+  it('keeps whose model an agent ran on with its words and its run', async () => {
+    setModel('translator', GEMINI);
+    const text = 'Lost.';
+    skills.write.mockResolvedValueOnce({ text, missed: ['gone'] });
+    (await startOne()).hand(SPEC);
+    (await at('project-manager')).hand(SPLIT);
+    await at('backend');
+    const { said } = await boards.read(project);
+    const findMakers = (from: string) => [
+      ...new Set(said.filter((one) => one.from === from).map((s) => s.maker)),
+    ];
+    expect(findMakers('translator')).toEqual(['antigravity']);
+    expect(findMakers('project-manager')).toEqual(['claude']);
+    expect(findMakers('you')).toEqual([undefined]);
+    const [ticket] = await readTickets(boards, project);
+    expect(ticket?.runs.slice(0, 2)).toMatchObject([
+      { agent: 'translator', maker: 'antigravity' },
+      { agent: 'project-manager', maker: 'claude' },
+    ]);
+  });
+
   it('leaves the model to Claude Code without a default', async () => {
     setModel('translator', 'inherit');
     expect((await startOne()).options.model).toBeUndefined();

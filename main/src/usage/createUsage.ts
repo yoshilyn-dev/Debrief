@@ -1,59 +1,69 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
 import { addUpTokens, DAYS } from './addUpTokens';
+import { createChatReader } from './createChatReader';
+import { createGeminiChats } from './createGeminiChats';
 import { createProjectFinder } from './createProjectFinder';
 import { readSpans } from './readSpans';
-import { readTokens, type Spent } from './readTokens';
+import { readTokens } from './readTokens';
 
 import type { UsageSchema } from '~shared/contract';
 
 const DAY = 86_400_000;
 const PATIENCE = 10_000;
+/** `agy` needs 8 to 16 seconds. */
+const GEMINI_PATIENCE = 30_000;
 
-type Chat = { size: number; mtimeMs: number; spent: Spent[] };
+type Limits = UsageSchema['limits'];
 
 type Props = {
   folder: string;
+  /** Null without Claude. */
   askLimits: () => Promise<unknown>;
+  gemini: Parameters<typeof createGeminiChats>[0] & {
+    /** Null when it is off or not signed in. */
+    askLimits: () => Promise<Limits['claude']>;
+  };
 };
 
-export const createUsage = ({ folder, askLimits }: Props) => {
-  let known = new Map<string, Chat>();
+/** Without a connection the answer can take minutes. */
+const waitFor = <T>(work: Promise<T>, patience: number, late: T) =>
+  Promise.race([work, setTimeout(patience, late, { ref: false })]).catch(
+    () => late
+  );
 
-  const readChat = async (file: string, since: number) => {
-    const { size, mtimeMs } = await stat(file);
-    if (mtimeMs < since) return null;
-    const chat = known.get(file);
-    if (chat?.size === size && chat.mtimeMs === mtimeMs) return chat;
-    return { size, mtimeMs, spent: readTokens(await readFile(file)) };
-  };
+export const createUsage = ({ folder, askLimits, gemini }: Props) => {
+  const readClaude = createChatReader(readTokens);
+  const readGemini = createGeminiChats(gemini);
 
   const readChats = async (since: number) => {
     const files = await readdir(folder, { recursive: true }).catch(() => []);
-    const chats = new Map<string, Chat>();
-    for (const file of files.filter((each) => each.endsWith('.jsonl'))) {
-      // A chat can be deleted in the meantime.
-      const chat = await readChat(join(folder, file), since).catch(() => null);
-      if (chat) chats.set(join(folder, file), chat);
-    }
-    known = chats;
-    return [...chats.values()].flatMap(({ spent }) => spent);
+    const chats = files.filter((each) => each.endsWith('.jsonl'));
+    return readClaude(
+      chats.map((each) => join(folder, each)),
+      since
+    );
   };
 
-  /** Without a connection the answer can take minutes. */
   const readLimits = async () => {
-    const tooLate = setTimeout(PATIENCE, null, { ref: false });
-    const answer = await Promise.race([askLimits(), tooLate]).catch(() => null);
-    return readSpans(answer);
+    const usage = await askLimits();
+    return usage === null ? null : readSpans(usage);
   };
 
   return async (now = Date.now()): Promise<UsageSchema> => {
-    const [limits, spent] = await Promise.all([
-      readLimits(),
-      readChats(now - (DAYS + 1) * DAY),
+    const since = now - (DAYS + 1) * DAY;
+    const [claude, google, spent, chats] = await Promise.all([
+      waitFor<Limits['claude']>(readLimits(), PATIENCE, readSpans(null)),
+      waitFor<Limits['gemini']>(gemini.askLimits(), GEMINI_PATIENCE, 'failed'),
+      readChats(since),
+      readGemini(since),
     ]);
-    return { limits, ...addUpTokens(spent, now, createProjectFinder()) };
+    const all = [...spent, ...chats.spent];
+    return {
+      limits: { claude, gemini: google && chats.isFailed ? 'failed' : google },
+      ...addUpTokens(all, now, createProjectFinder()),
+    };
   };
 };

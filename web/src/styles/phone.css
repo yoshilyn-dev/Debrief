@@ -86,7 +86,7 @@
   background: var(--soft-hover);
   opacity: 1;
 }
-.phone svg:not([shape-rendering]) {
+.phone svg:not([shape-rendering], .maker-logo) {
   width: 22px;
   height: 22px;
   fill: none;
@@ -341,6 +341,9 @@ li:has(> a, > p > a):where(.phone .prose *) {
   flex: none;
   max-width: 60%;
   margin-left: auto;
+}
+.phone-who > .maker-logo {
+  margin-left: 0;
 }
 .phone-ink {
   flex: none;

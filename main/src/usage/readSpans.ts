@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import type { UsageSchema } from '~shared/contract';
-
 const spanSchema = z
   .object({
     utilization: z.number(),
@@ -17,7 +15,11 @@ const usageSchema = z.object({
   rate_limits: z.object({ five_hour: spanSchema, seven_day: spanSchema }),
 });
 
-export const readSpans = (usage: unknown): UsageSchema['limits'] => {
+type Span = { used: number; until: number };
+
+export const readSpans = (
+  usage: unknown
+): { five: Span | null; week: Span | null } => {
   const limits = usageSchema.safeParse(usage).data?.rate_limits;
   return { five: limits?.five_hour ?? null, week: limits?.seven_day ?? null };
 };

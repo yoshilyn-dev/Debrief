@@ -36,6 +36,21 @@ describe('savedBoardSchema', () => {
     expect(read({ at: 5, builder: 'backend' })?.changedAt).toBe(5);
     expect(read({ at: 5, changedAt: 9 })?.changedAt).toBe(9);
   });
+  it('opens runs and words from before they had a maker', () => {
+    const run = { agent: 'ann', step: 'doing', chatId: 'x' };
+    expect(read({ runs: [run] })?.runs).toEqual([run]);
+    const said = {
+      id: 'a',
+      at: 1,
+      from: 'ann',
+      to: 'you',
+      ticket: 1,
+      text: '',
+    };
+    const board = { project: 'x', nextId: 2, paused: false, requests: {} };
+    const saved = { ...board, tickets: [], said: [said] };
+    expect(savedBoardSchema.parse(saved).said).toEqual([said]);
+  });
   it('leaves newer tickets as they are', () => {
     const now = { home: 'fix/ann', next: 'check/bob', route: 'quick' };
     expect(read(now)).toMatchObject(now);

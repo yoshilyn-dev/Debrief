@@ -43,7 +43,11 @@ export const useConnect = (maker: Maker) => {
         return;
       }
       if (maker === 'claude') return client.invalidateQueries();
-      return Promise.all([refresh('antigravity'), refresh('models')]);
+      return Promise.all([
+        refresh('antigravity'),
+        refresh('models'),
+        refresh('usage'),
+      ]);
     },
   });
 };
@@ -81,6 +85,7 @@ export const useTurnAntigravity = () => {
       Promise.all([
         client.invalidateQueries({ queryKey: ['antigravity'] }),
         client.invalidateQueries({ queryKey: ['models'] }),
+        client.invalidateQueries({ queryKey: ['usage'] }),
       ]),
   });
 };

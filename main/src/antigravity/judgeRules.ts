@@ -25,13 +25,13 @@ const RULE = /^([A-Za-z]\w*(?:-\w+)*)(?:\(([\s\S]+)\))?$/;
 const UNSURE =
   /[>`]|&\s*["']|\$[({]|\r(?!\n)|[\v\f\u0085\u2028\u2029\ufeff]|@["']|<#|<<|--%|[‘’‚‛“”„–—―]/;
 /** The only redirects that write no file. */
-const HARMLESS =
+export const HARMLESS =
   /(?<=[\w"')\]] +)(2>&1|[*12]?>[ ]*(\$null|\/dev\/null))(?=[\s;|)]|$)/gi;
 
 /** Text and comments that start where a word can start. */
-const WHOLE = /(?<=^|[\s;|&(){}])("[^"]*"|'[^']*'|#.*)/g;
+export const WHOLE = /(?<=^|[\s;|&(){}])("[^"]*"|'[^']*'|#.*)/g;
 
-const isUnsure = (command: string) => {
+export const isUnsure = (command: string) => {
   const text = command.replace(HARMLESS, '');
   // A quote or `#` that is left stands inside a word, where PowerShell differs.
   return UNSURE.test(text) || /["'#]/.test(text.replace(WHOLE, ''));
@@ -128,20 +128,31 @@ const fits = (rule: string, step: Step, base: string, folder: string): Fit => {
   return fit === 'no' && tool === 'Grep' ? 'unclear' : fit;
 };
 
-const allows = (sets: RuleSet[], step: Step, folder: string) => {
-  const all = sets.flatMap(({ base, allow }) =>
-    allow.map((rule) => ({ rule, base }))
+const listShellRules = (sets: RuleSet[]) =>
+  sets.flatMap(({ allow }) =>
+    allow.flatMap((rule) => {
+      const [, name = '', content = '*'] = rule.trim().match(RULE) ?? [];
+      return SHELLS.includes(name) ? [{ rule, content }] : [];
+    })
   );
+
+/** Whether your rules allow one part of a command. */
+export const allowsPart = (sets: RuleSet[], words: string[]) =>
+  listShellRules(sets).some(({ content }) =>
+    fitsCommand(content, words.join(' '), true)
+  );
+
+const allows = (sets: RuleSet[], step: Step, folder: string) => {
   if (!SHELLS.includes(step.tool)) {
+    const all = sets.flatMap(({ base, allow }) =>
+      allow.map((rule) => ({ rule, base }))
+    );
     return all.find(({ rule, base }) => {
       const isSearch = step.tool === 'Grep' && rule.includes('(');
       return !isSearch && fits(rule, step, base, folder) === 'yes';
     })?.rule;
   }
-  const contents = all.flatMap(({ rule }) => {
-    const [, name = '', content = '*'] = rule.trim().match(RULE) ?? [];
-    return SHELLS.includes(name) ? [{ rule, content }] : [];
-  });
+  const contents = listShellRules(sets);
   const command = String(step.input.command);
   const whole = contents.find(
     ({ content }) => content === '*' || content === command

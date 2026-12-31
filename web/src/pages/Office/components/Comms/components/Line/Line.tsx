@@ -22,7 +22,7 @@ type Props = {
 };
 
 export const Line = memo(({ said, mascot, pose, isNew, onTyped }: Props) => {
-  const { id, from, to, text } = said;
+  const { id, from, to, text, maker } = said;
   const isAnswer = to === 'you';
   const [typing, setTyping] = useState(
     isNew && !(isAnswer && hasMarkdown(text))
@@ -35,6 +35,7 @@ export const Line = memo(({ said, mascot, pose, isNew, onTyped }: Props) => {
   return (
     <Speaker
       agent={from}
+      maker={maker}
       mascot={mascot}
       pose={pose}
       to={isAnswer ? 'you' : nameAgent(to)}

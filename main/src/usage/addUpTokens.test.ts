@@ -4,6 +4,7 @@ import { addUpTokens } from './addUpTokens';
 import type { Spent } from './readTokens';
 
 const NOW = new Date(2026, 11, 25, 15).getTime();
+const NONE = { tokens: 0, projects: {} };
 const spend = (id: string, tokens: number, rest: Partial<Spent> = {}) => ({
   id,
   tokens,
@@ -15,10 +16,31 @@ const spend = (id: string, tokens: number, rest: Partial<Spent> = {}) => ({
 const addUp = (...spent: Spent[]) => addUpTokens(spent, NOW, (cwd) => cwd);
 
 describe('addUpTokens', () => {
+  it('counts both together, and Gemini on its own too', () => {
+    const gemini = { model: 'antigravity/gemini-helium-low' };
+    const { days, models } = addUp(
+      spend('a', 100),
+      spend('b', 20, gemini),
+      spend('c', 3, { ...gemini, cwd: null })
+    );
+    expect(days.at(-1)).toEqual({
+      day: '2026-12-25',
+      tokens: 123,
+      projects: { 'D:\\shop': 120 },
+      gemini: { tokens: 23, projects: { 'D:\\shop': 20 } },
+    });
+    expect(models).toEqual([
+      { model: 'claude-opus-5-5', tokens: 100 },
+      { model: 'antigravity/gemini-helium-low', tokens: 23 },
+    ]);
+  });
+
   it('lists 30 days, today last, also the empty ones', () => {
     const { days, models } = addUp();
     expect(days).toHaveLength(30);
-    expect(days[0]).toEqual({ day: '2026-11-26', tokens: 0, projects: {} });
+    expect(days[0]).toEqual({
+      ...{ day: '2026-11-26', tokens: 0, projects: {}, gemini: NONE },
+    });
     expect(days.at(-1)?.day).toBe('2026-12-25');
     expect(models).toEqual([]);
   });
@@ -34,6 +56,7 @@ describe('addUpTokens', () => {
       day: '2026-12-25',
       tokens: 280,
       projects: { 'D:\\shop': 280 },
+      gemini: NONE,
     });
     expect(models).toEqual([{ model: 'claude-opus-5-5', tokens: 280 }]);
   });

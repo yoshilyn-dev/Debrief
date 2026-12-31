@@ -714,14 +714,29 @@ export type RemoteSchema = {
 type SpanSchema = {
   /** From 0 to 100. */
   used: number;
-  until: number;
+  /** Null when no time is given. */
+  until: number | null;
 };
+type LimitsSchema = { five: SpanSchema | null; week: SpanSchema | null };
 
 export type UsageSchema = {
-  limits: { five: SpanSchema | null; week: SpanSchema | null };
+  limits: {
+    /** Null when Claude is not connected. */
+    claude: LimitsSchema | null;
+    /** Null when Gemini is off or not signed in. */
+    gemini: LimitsSchema | 'failed' | null;
+  };
   /** 30 local days, today last. The day is written as 2026-12-25. */
-  days: { day: string; tokens: number; projects: Record<string, number> }[];
-  /** Over the same 30 days, biggest first. */
+  days: {
+    day: string;
+    /** Claude and Gemini together. */
+    tokens: number;
+    /** Both together. Tokens without a known project are not in it. */
+    projects: Record<string, number>;
+    /** The part of Gemini in `tokens` and in `projects`. */
+    gemini: { tokens: number; projects: Record<string, number> };
+  }[];
+  /** Both together, biggest first. Those of Gemini start with `antigravity/`. */
   models: { model: string; tokens: number }[];
 };
 

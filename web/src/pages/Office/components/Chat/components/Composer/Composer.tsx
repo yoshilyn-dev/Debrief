@@ -37,6 +37,7 @@ import { explainError } from '~/utils/explainError';
 import { filterCommands } from '~/utils/filterCommands';
 import { fitHow } from '~/utils/fitHow';
 import { listModelOptions } from '~/utils/listModelOptions';
+import { findGroup, readLevels } from '~/utils/modelLevels';
 import { offerModels } from '~/utils/offerModels';
 import { putBack } from '~/utils/putBack';
 import { EMPTY_DRAFT, type Picture } from '~/utils/readDrafts';
@@ -94,6 +95,7 @@ export const Composer = ({
   const offered = models.data && offerModels(models.data, chatMaker);
   const how = offered ? fitHow(wantedHow, offered) : wantedHow;
   const model = offered?.models.find(({ id }) => id === how?.model);
+  const bar = offered && how && readLevels(offered.models, how);
   const maker = chatMaker ?? findMaker(how?.model ?? '');
   const isOff = chatMaker === 'antigravity' && offered?.start === null;
   const isWithoutClaude =
@@ -295,26 +297,29 @@ export const Composer = ({
         />
         <div className='composer-row'>
           <div>
-            {offered && how && (
+            {offered && how && bar && (
               <Picker
                 label='Model and effort'
                 opens='up'
                 value={how.model}
                 face={
-                  model?.efforts.length
-                    ? `${model.name}, ${EFFORT_TEXT[how.effort].name}`
+                  bar.level
+                    ? `${findGroup(offered.models, how.model)?.name ?? model?.name}, ${EFFORT_TEXT[bar.level].name}`
                     : model?.name
                 }
-                options={listModelOptions(offered.models)}
-                onChange={(next) => chooseHow({ model: next })}
+                options={listModelOptions(offered.models, how.model, bar.level)}
+                onChange={(next) =>
+                  chooseHow({ model: next, effort: bar.level ?? how.effort })
+                }
                 footer={
-                  model?.efforts.length ? (
+                  bar.levels.length ? (
                     <>
                       <span>Effort</span>
                       <EffortBar
-                        value={how.effort}
-                        levels={model.efforts}
-                        onChange={(effort) => chooseHow({ effort })}
+                        value={bar.level}
+                        levels={bar.levels}
+                        maker={model?.maker}
+                        onChange={(level) => chooseHow(bar.change(level))}
                       />
                     </>
                   ) : undefined

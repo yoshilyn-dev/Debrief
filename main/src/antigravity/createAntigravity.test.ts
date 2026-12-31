@@ -431,3 +431,25 @@ it('denies without an answer, and is neutral without Debrief', async () => {
   expect(await runHook(command, { DEBRIEF_PIPE: path })).toEqual(denied);
   expect(await runHook(command, {})).toEqual({});
 });
+
+it('asks for the limits only when it is on and signed in', async () => {
+  const makers = await start();
+  expect(await makers.geminiLimits()).toBeNull();
+  expect(listCalls()).toEqual([]);
+  await makers.turnAntigravity(true);
+  expect(await makers.geminiLimits()).toBeNull();
+  expect(listCalls()).toEqual(['login --status']);
+
+  writeFileSync(beside('signed-in'), '');
+  await expect(makers.geminiLimits()).rejects.toThrow('could not say');
+  const window = { window: 'weekly', remaining_fraction: 0.75 };
+  const groups = [{ name: 'Gemini Models', buckets: [window] }];
+  writeFileSync(
+    beside('quota'),
+    JSON.stringify({ command: { name: 'usage', data: { groups } } })
+  );
+  expect(await makers.geminiLimits()).toEqual({
+    ...{ five: null, week: { used: 25, until: null } },
+  });
+  expect(listCalls().at(-1)).toBe('--no-server usage --json');
+});

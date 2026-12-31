@@ -11,6 +11,7 @@ import { TicketHead } from './components/TicketHead/TicketHead';
 import { Problem } from '~/components/Problem/Problem';
 import { useBoardQuery, useTicketQuery } from '~/hooks/queries/boardQueries';
 import { useSetupQuery } from '~/hooks/queries/setupQueries';
+import { useFindMaker } from '~/hooks/useFindMaker';
 import { addOpenTicket } from '~/utils/addOpenTicket';
 import { chooseAgentPose } from '~/utils/chooseAgentPose';
 import { chooseMascot } from '~/utils/chooseMascot';
@@ -53,6 +54,7 @@ export const Comms = ({
   );
   const board = loaded && addOpenTicket(loaded, ticket);
   const { data: setup } = useSetupQuery(project);
+  const findMakerOf = useFindMaker();
   const input = useRef<HTMLTextAreaElement>(null);
   const [most, setMost] = useState(AT_ONCE);
   const said = board?.said ?? NOTHING_SAID;
@@ -79,6 +81,7 @@ export const Comms = ({
   }
 
   const agent = selected?.kind === 'agent' ? selected.name : undefined;
+  const file = setup.agents.find(({ name }) => name === agent);
   const showAll = () => onSelect(null);
   const last = shown.at(-1)?.id;
   const goOn = () => input.current?.focus();
@@ -108,9 +111,8 @@ export const Comms = ({
       {agent && (
         <AgentHead
           agent={agent}
-          description={
-            setup.agents.find(({ name }) => name === agent)?.description ?? ''
-          }
+          description={file?.description ?? ''}
+          maker={findMakerOf(file?.model)}
           mascot={chooseMascot(agent, flow)}
           pose={chooseAgentPose(agent, board, Date.now())}
           onEdit={() => onEdit(agent)}

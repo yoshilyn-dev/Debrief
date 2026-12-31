@@ -244,8 +244,17 @@ button {
 .effort-bar i:nth-child(5) {
   --level: 5;
 }
+.effort-bar[data-maker="claude"] {
+  --full: var(--claude);
+}
+/* Each step shows its own part of one gradient: 16px wide, 4px between. */
+.effort-bar[data-maker="antigravity"] i {
+  --full:
+    linear-gradient(90deg, var(--gemini-1), var(--gemini-2), var(--gemini-3))
+    calc(-20px * (var(--level) - 1)) 0 / calc(20px * var(--levels) - 4px) 100%;
+}
 .effort-bar i.full {
-  background: var(--on);
+  background: var(--full, var(--on));
 }
 .effort-bar i:hover,
 .effort-bar i:has(~ i:hover) {

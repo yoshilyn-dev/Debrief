@@ -44,7 +44,8 @@ them before you add them. You see when there is a new version.
 
 ![Skills from Anthropic, with a warning about the scripts in one of them](docs/skills.png)
 
-**Usage.** See how much of your Claude plan is used, and by which project.
+**Usage.** See how much of your Claude and Gemini plans is used, and by which
+project.
 
 ![Both limits and the tokens of the last 30 days](docs/usage.png)
 

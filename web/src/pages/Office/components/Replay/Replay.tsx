@@ -63,7 +63,11 @@ const Row = memo(({ item, flow }: RowProps) => {
       );
     case 'chat':
       return (
-        <Speaker agent={item.agent} mascot={chooseMascot(item.agent, flow)}>
+        <Speaker
+          agent={item.agent}
+          maker={item.maker}
+          mascot={chooseMascot(item.agent, flow)}
+        >
           <Markdown text={item.text} />
         </Speaker>
       );

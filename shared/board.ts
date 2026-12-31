@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { AskSchema } from './contract';
 import { EFFORTS } from './efforts';
+import { MAKERS } from './makers';
 import { DONE, KINDS, START } from './steps';
 
 export const agentNameSchema = z
@@ -145,7 +146,13 @@ export const ticketSchema = z.object({
   /** What it is expected to change. Empty means it could be anything. */
   files: z.array(z.string().max(300)).max(50).default([]),
   runs: z.array(
-    z.object({ agent: z.string(), step: z.string(), chatId: z.string() })
+    z.object({
+      agent: z.string(),
+      step: z.string(),
+      chatId: z.string(),
+      /** Whose model it ran on. Older ones do not know it, here and below. */
+      maker: z.enum(MAKERS).optional(),
+    })
   ),
   at: z.number(),
 });
@@ -158,6 +165,7 @@ export const saidSchema = z.object({
   to: z.string().nullable(),
   ticket: z.number().nullable(),
   text: z.string(),
+  maker: z.enum(MAKERS).optional(),
 });
 export type SaidSchema = z.infer<typeof saidSchema>;
 

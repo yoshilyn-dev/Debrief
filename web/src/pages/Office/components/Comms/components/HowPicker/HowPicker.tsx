@@ -3,6 +3,7 @@ import { Picker } from '~/components/Picker/Picker';
 import { describeTicketHow } from '~/utils/describeTicketHow';
 import { fitTicketHow, type TicketHow } from '~/utils/fitTicketHow';
 import { listModelOptions } from '~/utils/listModelOptions';
+import { readLevels } from '~/utils/modelLevels';
 import type { ModelSchema } from '~shared/contract';
 import { EFFORTS } from '~shared/efforts';
 
@@ -19,7 +20,9 @@ type Props = {
 export const HowPicker = ({ how, models, onChange }: Props) => {
   const { model, effort } = how;
   const chosen = models.find(({ id }) => id === model);
-  const levels = chosen?.efforts ?? [...EFFORTS];
+  const bar = chosen
+    ? readLevels(models, how)
+    : { levels: [...EFFORTS], level: effort };
   const said = describeTicketHow(how);
 
   return (
@@ -36,24 +39,31 @@ export const HowPicker = ({ how, models, onChange }: Props) => {
           name: 'Each agent’s own',
           about: 'The model and effort from Setup',
         },
-        ...listModelOptions(models),
+        ...listModelOptions(models, model, bar.level),
       ]}
       onChange={(next) =>
         onChange(
           next === OWN
             ? { model: null, effort: null }
-            : fitTicketHow({ model: next, effort }, models)
+            : fitTicketHow({ model: next, effort: bar.level ?? effort }, models)
         )
       }
       footer={
-        levels.length ? (
+        bar.levels.length ? (
           <>
             <span>Effort</span>
             <EffortBar
-              value={effort}
-              levels={levels}
+              value={bar.level}
+              levels={bar.levels}
               none='Each agent’s own'
-              onChange={(effort) => onChange({ model, effort })}
+              maker={chosen?.maker}
+              onChange={(level) =>
+                onChange({
+                  model,
+                  effort: null,
+                  ...readLevels(models, how).change(level),
+                })
+              }
             />
           </>
         ) : undefined

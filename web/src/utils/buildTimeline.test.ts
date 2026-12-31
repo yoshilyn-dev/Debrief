@@ -77,6 +77,12 @@ describe('buildTimeline', () => {
     expect(notices).toEqual([]);
   });
 
+  it('knows whose model wrote the words of a chat', () => {
+    const runs = [{ ...run('ann', 'doing'), maker: 'antigravity' as const }];
+    const [first] = build(runs, [], [chat('ann', 10)]).items;
+    expect(first).toMatchObject({ kind: 'chat', maker: 'antigravity' });
+  });
+
   it('leaves out what was said about other tickets', () => {
     const { order } = build(
       [run('ann', 'doing')],

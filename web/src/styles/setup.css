@@ -128,7 +128,7 @@
   background: var(--edge);
 }
 .setup-side .effort-bar i.full {
-  background: var(--ink);
+  background: var(--full, var(--ink));
 }
 .setup-side .effort-bar i:hover,
 .setup-side .effort-bar i:has(~ i:hover) {

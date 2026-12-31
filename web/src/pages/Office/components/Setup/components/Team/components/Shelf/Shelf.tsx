@@ -3,6 +3,7 @@ import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 import type { useDrag } from '../../hooks/useDrag';
 import { ArchivedCard } from '../ArchivedCard/ArchivedCard';
 
+import { MakerLogo } from '~/components/MakerLogo/MakerLogo';
 import { MascotPicture } from '~/components/MascotPicture/MascotPicture';
 import { Picker } from '~/components/Picker/Picker';
 import { Problem } from '~/components/Problem/Problem';
@@ -11,6 +12,7 @@ import {
   useDeleteArchivedAgent,
   useRestoreAgent,
 } from '~/hooks/queries/setupQueries';
+import { useFindMaker } from '~/hooks/useFindMaker';
 import { useFocusBack } from '~/hooks/useFocusBack';
 import { chooseMascot } from '~/utils/chooseMascot';
 import { filterNames } from '~/utils/filterNames';
@@ -62,6 +64,7 @@ export const Shelf = ({
     blocks.length ? 'skills' : 'agents'
   );
   const [text, setText] = useState('');
+  const findMakerOf = useFindMaker();
   const { data: archived = NONE } = useArchivedAgentsQuery(project);
   const restore = useRestoreAgent();
   const remove = useDeleteArchivedAgent();
@@ -145,6 +148,8 @@ export const Shelf = ({
   const renderAgent = (agent: string): ReactNode => {
     const place = findPlace(agent);
     const step = steps.find(({ id }) => id === place);
+    const file = agents.find(({ name }) => name === agent);
+    const maker = findMakerOf(file?.model);
     return (
       <li
         key={agent}
@@ -157,7 +162,10 @@ export const Shelf = ({
       >
         <MascotPicture name={chooseMascot(agent, flow)} scale={1} />
         <span>
-          <b>{nameAgent(agent)}</b>
+          <span className='agent-name'>
+            <b>{nameAgent(agent)}</b>
+            {maker && <MakerLogo maker={maker} isOfAgent />}
+          </span>
           <small>{step ? `On ${step.name}` : 'Not used here'}</small>
         </span>
         {steps.length > 0 && (

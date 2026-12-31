@@ -1,11 +1,13 @@
 import { type CSSProperties, useState } from 'react';
 
+import type { UsageMaker } from '~/constants/usageMakers';
 import { chooseStep } from '~/utils/chooseStep';
 import { describeDays } from '~/utils/describeDays';
 import { formatTokens } from '~/utils/formatTokens';
 import type { UsedProject } from '~/utils/listUsedProjects';
 import { nameUsageDay } from '~/utils/nameUsageDay';
 import { placeDay } from '~/utils/placeDay';
+import { splitTokens } from '~/utils/splitTokens';
 import type { UsageSchema } from '~shared/contract';
 
 const HEADROOM = 1.04;
@@ -15,11 +17,14 @@ const WEEK = 7;
 type Props = {
   days: UsageSchema['days'];
   projects: UsedProject[];
+  /** Those in the legend, with their tokens of all these days. */
+  makers: (UsageMaker & { tokens: number })[];
   marked: string | null;
   now: number;
 };
 
-export const DayChart = ({ days, projects, marked, now }: Props) => {
+export const DayChart = (props: Props) => {
+  const { days, projects, makers, marked, now } = props;
   const [hovered, setHovered] = useState<number | null>(null);
 
   const project = projects.find(({ path }) => path === marked);
@@ -31,7 +36,11 @@ export const DayChart = ({ days, projects, marked, now }: Props) => {
     ? Array.from({ length: Math.floor(most / step) }, (_, i) => step * (i + 1))
     : [];
   const caption = describeDays(days, now, project);
+  const totals = makers
+    .map(({ name, tokens }) => `${name} ${formatTokens(tokens)}`)
+    .join(', ');
   const open = hovered === null ? undefined : days[hovered];
+  const openParts = open && splitTokens(open);
   const biggest = projects
     .map((each) => ({ ...each, tokens: open?.projects[each.path] ?? 0 }))
     .filter(({ tokens }) => tokens)
@@ -42,10 +51,20 @@ export const DayChart = ({ days, projects, marked, now }: Props) => {
     <section className='usage-days'>
       <h2>Last 30 days</h2>
       <p>{caption}</p>
+      {makers.length > 0 && (
+        <ul className='usage-legend'>
+          {makers.map(({ id, name }) => (
+            <li key={id}>
+              <i className={id} />
+              {name}
+            </li>
+          ))}
+        </ul>
+      )}
       <div
         className='usage-plot'
         role='img'
-        aria-label={`Tokens for each day. ${caption}`}
+        aria-label={`Tokens for each day. ${totals && `${totals}. `}${caption}`}
       >
         {lines.map((line) => (
           <div
@@ -57,17 +76,28 @@ export const DayChart = ({ days, projects, marked, now }: Props) => {
           </div>
         ))}
         <div className='usage-bars'>
-          {days.map(({ day, tokens, projects }, index) => {
-            const part = project ? (projects[project.path] ?? 0) : tokens;
+          {days.map((each, index) => {
+            const { day, tokens } = each;
+            const { claude, gemini } = splitTokens(each, project?.path);
+            const part = claude + gemini;
             return (
               <div
                 key={day}
                 onPointerEnter={() => setHovered(index)}
                 onPointerLeave={() => setHovered(null)}
               >
-                {tokens > 0 && <i style={{ height: toHeight(tokens) }} />}
+                {project && tokens > 0 && (
+                  <i style={{ height: toHeight(tokens) }} />
+                )}
                 {part > 0 && (
-                  <i className='part' style={{ height: toHeight(part) }} />
+                  <i className='part' style={{ height: toHeight(part) }}>
+                    {gemini > 0 && (
+                      <span className='gemini' style={{ flexGrow: gemini }} />
+                    )}
+                    {claude > 0 && (
+                      <span className='claude' style={{ flexGrow: claude }} />
+                    )}
+                  </i>
                 )}
               </div>
             );
@@ -85,6 +115,16 @@ export const DayChart = ({ days, projects, marked, now }: Props) => {
               <p>
                 <b>{formatTokens(open.tokens)}</b> {placeDay(open.day, now)}
               </p>
+              {openParts &&
+                makers.map(({ id, name }) => (
+                  <div key={id} className='usage-of'>
+                    <span>
+                      <i className={id} />
+                      {name}
+                    </span>
+                    <span>{formatTokens(openParts[id])}</span>
+                  </div>
+                ))}
               {biggest.map(({ path, name, tokens }) => (
                 <div key={path}>
                   <span>{name}</span>

@@ -1,6 +1,7 @@
 import type { Spent } from './readTokens';
 
 import type { UsageSchema } from '~shared/contract';
+import { findMaker } from '~shared/makers';
 
 export const DAYS = 30;
 
@@ -21,6 +22,7 @@ const listDays = (now: number): UsageSchema['days'] => {
     day: toDay(new Date(year, month, date - (DAYS - 1 - index))),
     tokens: 0,
     projects: {},
+    gemini: { tokens: 0, projects: {} },
   }));
 };
 
@@ -48,9 +50,13 @@ export const addUpTokens = (
   for (const { time, cwd, model, tokens } of joinMessages(spent)) {
     const day = byDay.get(toDay(new Date(time)));
     if (!day || !tokens) continue;
-    const project = findProject(cwd);
-    day.tokens += tokens;
-    day.projects[project] = (day.projects[project] ?? 0) + tokens;
+    const project = cwd && findProject(cwd);
+    const parts = findMaker(model) === 'claude' ? [day] : [day, day.gemini];
+    for (const part of parts) {
+      part.tokens += tokens;
+      if (!project) continue;
+      part.projects[project] = (part.projects[project] ?? 0) + tokens;
+    }
     models.set(model, (models.get(model) ?? 0) + tokens);
   }
   return {

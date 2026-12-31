@@ -3,10 +3,11 @@ import { expect, it } from 'vitest';
 import { describeDays } from './describeDays';
 
 const NOW = new Date(2026, 11, 25, 12).getTime();
+const gemini = { tokens: 0, projects: {} };
 const days = [
-  { day: '2026-12-23', tokens: 2_000_000, projects: {} },
-  { day: '2026-12-24', tokens: 0, projects: {} },
-  { day: '2026-12-25', tokens: 500_000, projects: {} },
+  { day: '2026-12-23', tokens: 2_000_000, projects: {}, gemini },
+  { day: '2026-12-24', tokens: 0, projects: {}, gemini },
+  { day: '2026-12-25', tokens: 500_000, projects: {}, gemini },
 ];
 
 it('says how much it was and when the most', () => {

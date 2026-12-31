@@ -405,9 +405,9 @@ export const createBoards = (props: Props) => {
 
   const deliver = (board: Board, run: Run, to: string, text: string) => {
     const name = to.trim().toLowerCase().replace(/\s+/g, '-');
-    const { ticket, request, agent } = run;
+    const { ticket, request, agent, maker } = run;
     const words = (receiver: string) => [
-      { from: agent, to: receiver, ticket, text },
+      { from: agent, to: receiver, ticket, text, maker },
     ];
     if (name === 'user' || name === 'you') {
       change(board, {}, words('you'));
@@ -559,7 +559,7 @@ export const createBoards = (props: Props) => {
 
   const takeOver = async (
     board: Board,
-    { ticket, request }: Run,
+    { ticket, request, agent, maker }: Run,
     result: Parameters<typeof takeResult>[3] | Picked,
     isUnchanged: boolean
   ) => {
@@ -587,7 +587,11 @@ export const createBoards = (props: Props) => {
     if (closing || !board.saved.tickets.some(({ id }) => id === ticket)) return;
     // You can have said something in the meantime.
     const { work, said } = take(board.copies && !isDone);
-    change(board, work, said);
+    change(
+      board,
+      work,
+      said.map((each) => (each.from === agent ? { ...each, maker } : each))
+    );
     const isOpen = work.tickets.some(
       (each) => each.request === request && each.step !== DONE
     );
@@ -643,13 +647,14 @@ export const createBoards = (props: Props) => {
       if (run.ended || closing) return settle(board, run, { kind: 'stopped' });
       const now = find(board, ticket);
       const others = now.runs.filter((each) => each.chatId !== replaced);
-      const runs = [...others, { agent, step, chatId }];
+      const runs = [...others, { agent, step, chatId, maker: run.maker }];
       const runCount = now.runCount + (isNew ? 1 : 0);
       const hasActed = !isNew && now.hasActed;
       edit(board, ticket, { runs, runCount, cut: step, before, hasActed });
       if (isNew && lost.length) {
         const text = `I work without a skill, as it can’t be read: ${lost.join(', ')}.`;
-        change(board, {}, [{ from: agent, to: 'you', ticket, text }]);
+        const { maker } = run;
+        change(board, {}, [{ from: agent, to: 'you', ticket, text, maker }]);
       }
       const { mostTokens } = board.flow;
       run.live = startRun({

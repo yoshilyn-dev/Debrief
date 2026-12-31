@@ -13,9 +13,11 @@ import { createLogin } from '../createLogin';
 import type { createProcesses } from '../createProcesses';
 import type { createStore } from '../createStore';
 
+import { GEMINI_FOLDER } from './geminiFolder';
 import { openAntigravity } from './openAntigravity';
 import { removePlugin, writePlugin } from './plugin';
 import { readJson } from './readJson';
+import { readQuota } from './readQuota';
 
 import type { ModelSchema, RequestResult } from '~shared/contract';
 import { ANTIGRAVITY } from '~shared/makers';
@@ -50,10 +52,10 @@ type Props = {
   place?: Place;
 };
 
-const GEMINI = join(homedir(), '.gemini');
-const PLUGIN = join(GEMINI, 'config/plugins/debrief');
+const PLUGIN = join(GEMINI_FOLDER, 'config/plugins/debrief');
 const LIST_PATIENCE = 60_000;
 const STATUS_PATIENCE = 30_000;
+const QUOTA_PATIENCE = 30_000;
 const MODEL = /^\S+\t(.+)$/;
 const NOT_ON = 'Turn on Antigravity in Setup first.';
 const NOT_FOUND =
@@ -113,20 +115,24 @@ export const createAntigravity = async ({ store, processes, place }: Props) => {
     return code === 0;
   };
 
-  const list = async (): Promise<ModelSchema[]> => {
+  const print = (command: string[], timeout: number) => {
     const { program, args } = find();
-    const printed = await new Promise<string>((resolve) => {
+    return new Promise<{ stdout: string; stderr: string }>((resolve) => {
       const child = processes.add(
         execFile(
           program,
-          [...args, '--no-server', 'models'],
-          { env, cwd: homedir(), timeout: LIST_PATIENCE, windowsHide: true },
-          (_, stdout) => resolve(stdout)
+          [...args, '--no-server', ...command],
+          { env, cwd: homedir(), timeout, windowsHide: true },
+          (_, stdout, stderr) => resolve({ stdout, stderr })
         )
       );
       child.stdin?.end();
     });
-    const models = printed.split(/\r?\n/).flatMap((line) => {
+  };
+
+  const list = async (): Promise<ModelSchema[]> => {
+    const { stdout } = await print(['models'], LIST_PATIENCE);
+    const models = stdout.split(/\r?\n/).flatMap((line) => {
       const name = line.match(MODEL)?.[1]?.trim();
       if (!name) return [];
       const about = 'Runs on your Google plan';
@@ -174,6 +180,12 @@ export const createAntigravity = async ({ store, processes, place }: Props) => {
         isOn: on,
       };
     },
+    /** Null when it is off or not signed in, as asking could open a sign-in. */
+    limits: async () => {
+      if (!on || !findProgram() || !(await isSignedIn())) return null;
+      const said = await print(['usage', '--json'], QUOTA_PATIENCE);
+      return readQuota(said.stdout || said.stderr);
+    },
     connect: async () => {
       const state = await login.start(async (run) => {
         if (await isSignedIn()) return 'connected';
@@ -189,7 +201,7 @@ export const createAntigravity = async ({ store, processes, place }: Props) => {
     models: async () => (on ? list() : []),
     /** The model you use in `agy` itself. */
     findOwnModel: async (): Promise<string> => {
-      const file = join(GEMINI, 'antigravity-cli/settings.json');
+      const file = join(GEMINI_FOLDER, 'antigravity-cli/settings.json');
       const text = await readFile(file, 'utf8').catch(() => '{}');
       const settings = readJson(z.object({ model: z.string() }), text);
       return ANTIGRAVITY + (settings?.model ?? '');

@@ -37,6 +37,14 @@ if (args.includes('models')) {
   process.exit(0);
 }
 
+// A test writes what it prints in `quota`. Without it, it fails.
+if (args.includes('usage')) {
+  appendFileSync(beside('calls'), `${args.join(' ')}\n`);
+  if (!existsSync(beside('quota'))) process.exit(1);
+  process.stdout.write(readFileSync(beside('quota'), 'utf8'));
+  process.exit(0);
+}
+
 const at = args.indexOf('--conversation');
 const conversation = at < 0 ? `talk-${process.pid}` : args[at + 1];
 const memory = join(plugin, `../${conversation}.json`);

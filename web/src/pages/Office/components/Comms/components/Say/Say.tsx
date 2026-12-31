@@ -75,6 +75,7 @@ export const Say = ({
   const turn = `${usual} ${isWaitingForYou(usual, board)}`;
   const [picked, setPicked] = useState(text ? { to: usual, turn } : null);
   const [way, setWay] = useState<string | null>(null);
+  const [lastWay, setLastWay] = useStored<string>(`office-route ${project}`);
   const [before, setBefore] = useState(selected);
   if (before !== selected) {
     setBefore(selected);
@@ -84,7 +85,10 @@ export const Say = ({
   const to = picked && (text || picked.turn === turn) ? picked.to : usual;
   const request = chooseRequest(to, selected, board, flow);
   const choices = request.kind === 'ticket' ? listChoices(flow) : [];
-  const choice = choices.find(({ value }) => value === way) ?? choices[0];
+  const choice =
+    choices.find(({ value }) => value === way) ??
+    choices.find(({ value }) => value === lastWay) ??
+    choices[0];
   const starts = choice?.starts ?? [to];
   const swarm = request.kind === 'ticket' ? readSwarm(text) : null;
   const maySwarm = swarm?.problem === '' && board.copies;
@@ -121,6 +125,11 @@ export const Say = ({
     }
   }, [selected, input]);
 
+  const rememberWay = () => {
+    if (choice) setLastWay(choice.value);
+    setWay(null);
+  };
+
   const sendAs = async (words: string) => {
     if (request.kind === 'ticket') {
       const { route, agent } = choice ?? {};
@@ -131,7 +140,7 @@ export const Say = ({
         agent,
         ...ticketHow,
       });
-      setWay(null);
+      rememberWay();
     } else if (request.kind === 'message') {
       const { ticket } = request;
       await messageTicket.mutateAsync({ project, ticket, text: words });
@@ -166,7 +175,7 @@ export const Say = ({
         ...ticketHow,
       });
       change((now) => (now.text === text ? EMPTY_DRAFT : {}));
-      setWay(null);
+      rememberWay();
     } catch (error) {
       change({ problem: explainError(error) });
     }

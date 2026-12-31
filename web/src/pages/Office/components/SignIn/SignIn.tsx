@@ -1,4 +1,5 @@
 import { Connect } from '~/components/Connect/Connect';
+import { MakerLogo } from '~/components/MakerLogo/MakerLogo';
 import { Mascot } from '~/components/Mascot/Mascot';
 import { MASCOTS, type MascotName } from '~/constants/mascots';
 import { useLastConnect } from '~/hooks/queries/accountQueries';
@@ -19,12 +20,18 @@ export const SignIn = () => {
       </p>
       <div className='makers'>
         <section aria-labelledby='connect-claude'>
-          <h2 id='connect-claude'>Claude</h2>
+          <h2 id='connect-claude'>
+            <MakerLogo maker='claude' />
+            Claude
+          </h2>
           <p>Uses your Claude plan. You sign in on Anthropic’s own page.</p>
           <Connect maker='claude' />
         </section>
         <section aria-labelledby='connect-gemini'>
-          <h2 id='connect-gemini'>Gemini</h2>
+          <h2 id='connect-gemini'>
+            <MakerLogo maker='antigravity' />
+            Gemini
+          </h2>
           <p>
             Uses your Google plan. You sign in on Google’s own page. This also
             adds a small plugin to Antigravity.

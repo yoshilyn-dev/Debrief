@@ -1,10 +1,13 @@
 import { ClaudeFirst } from '~/components/ClaudeFirst/ClaudeFirst';
 import { EffortBar } from '~/components/EffortBar/EffortBar';
+import { MakerLogo } from '~/components/MakerLogo/MakerLogo';
 import { Picker } from '~/components/Picker/Picker';
 import { EFFORT_TEXT } from '~/constants/efforts';
 import { useModelsQuery } from '~/hooks/queries/accountQueries';
+import { useFindMaker } from '~/hooks/useFindMaker';
 import { fitEffort } from '~/utils/fitEffort';
 import { listModelOptions } from '~/utils/listModelOptions';
+import { readLevels } from '~/utils/modelLevels';
 import { nameModel } from '~/utils/nameModel';
 import type { AgentFormSchema } from '~shared/board';
 import { findMaker } from '~shared/makers';
@@ -24,7 +27,15 @@ export const ModelFields = ({ model, effort, onChange }: Props) => {
   const findLevels = (id: string) =>
     list.find((model) => model.id === (id === INHERIT ? usual : id))?.efforts ??
     [];
-  const levels = findLevels(model);
+  const findMakerOf = useFindMaker();
+  const maker = findMakerOf(model);
+  const usualMaker = findMakerOf(INHERIT);
+  const isGemini = maker === 'antigravity';
+  // The level of a default Gemini model is part of the default, in Setup.
+  const bar = readLevels(model === INHERIT && isGemini ? [] : list, {
+    model: (model === INHERIT ? usual : model) ?? null,
+    effort,
+  });
   const isListed = model === INHERIT || list.some(({ id }) => id === model);
   const isWithoutClaude =
     model !== INHERIT &&
@@ -32,9 +43,10 @@ export const ModelFields = ({ model, effort, onChange }: Props) => {
     models.data?.starts.claude === null;
   const chooseModel = (model: string) => {
     const supported = findLevels(model);
+    const level = bar.level ?? effort;
     onChange({
       model,
-      effort: effort && supported.length ? fitEffort(effort, supported) : null,
+      effort: level && supported.length ? fitEffort(level, supported) : null,
     });
   };
 
@@ -50,9 +62,18 @@ export const ModelFields = ({ model, effort, onChange }: Props) => {
               value: INHERIT,
               name: 'Default model',
               about: usualName && `Now ${usualName}`,
+              icon: usualMaker && <MakerLogo maker={usualMaker} />,
             },
-            ...(isListed ? [] : [{ value: model, name: nameModel(model) }]),
-            ...listModelOptions(list),
+            ...(isListed
+              ? []
+              : [
+                  {
+                    value: model,
+                    name: nameModel(model),
+                    icon: <MakerLogo maker={findMaker(model)} />,
+                  },
+                ]),
+            ...listModelOptions(list, model, bar.level),
           ]}
           face={
             model === INHERIT && usualName
@@ -63,20 +84,23 @@ export const ModelFields = ({ model, effort, onChange }: Props) => {
         />
       </div>
       {isWithoutClaude && <ClaudeFirst />}
-      {levels.length > 0 && (
+      {bar.levels.length > 0 && (
         <div className='field across'>
           <span>Effort</span>
           <EffortBar
-            value={effort}
-            levels={levels}
-            onChange={(effort) => onChange({ effort })}
+            value={bar.level}
+            levels={bar.levels}
+            maker={maker}
+            onChange={(level) =>
+              onChange({ effort: null, ...bar.change(level) })
+            }
           />
           <small>
-            {effort
-              ? EFFORT_TEXT[effort].about
+            {bar.level
+              ? EFFORT_TEXT[bar.level].about
               : 'The model decides how long to think.'}
           </small>
-          {effort && (
+          {effort && !isGemini && (
             <button
               type='button'
               className='chip'

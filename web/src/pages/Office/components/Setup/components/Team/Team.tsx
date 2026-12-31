@@ -9,6 +9,7 @@ import { type Card, useDrag } from './hooks/useDrag';
 
 import { MascotPicture } from '~/components/MascotPicture/MascotPicture';
 import { NEW_STEP } from '~/constants/kinds';
+import { useFindMaker } from '~/hooks/useFindMaker';
 import { chooseMascot } from '~/utils/chooseMascot';
 import type { SetupSelected } from '~/utils/keepSelected';
 import { listGaps } from '~/utils/listGaps';
@@ -57,6 +58,7 @@ export const Team = ({
   onSkill,
 }: Props) => {
   const { flow, agents, copies } = setup;
+  const findMakerOf = useFindMaker();
   const box = useRef<HTMLDivElement>(null);
   const [newStep, setNewStep] = useState('');
   const [got, setGot] = useState('');
@@ -108,6 +110,7 @@ export const Team = ({
       .map(({ name }) => name);
 
   const renderAgent = (agent: string, step: string) => {
+    const file = agents.find(({ name }) => name === agent);
     const isSelected = selected?.kind === 'agent' && selected.name === agent;
     const { card, over } = held ?? {};
     const isHeld = card?.kind === 'agent' && card.agent === agent;
@@ -116,8 +119,9 @@ export const Team = ({
       <AgentCard
         key={agent}
         agent={agent}
+        maker={findMakerOf(file?.model)}
         mascot={chooseMascot(agent, flow)}
-        skills={agents.find(({ name }) => name === agent)?.skills ?? []}
+        skills={file?.skills ?? []}
         about={`works on ${nameStep(step, steps)}`}
         selected={isSelected}
         state={isHeld ? 'held' : isOver ? 'over' : got === agent ? 'got' : ''}

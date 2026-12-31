@@ -6,6 +6,7 @@ const day = (projects: Record<string, number>) => ({
   day: '2026-12-25',
   tokens: 0,
   projects,
+  gemini: { tokens: 0, projects: {} },
 });
 
 it('adds up the days, biggest project first', () => {

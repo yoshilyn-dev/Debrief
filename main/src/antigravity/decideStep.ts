@@ -10,7 +10,8 @@ import { readRules, readRulesIn } from '../board/readRules';
 import { CLAUDE_FOLDER } from '../claude/claudeFolder';
 import { isInside } from '../isInside';
 
-import { judgeRules, type RuleSet, SHELLS } from './judgeRules';
+import { allowsPart, judgeRules, type RuleSet, SHELLS } from './judgeRules';
+import { onlyLooks } from './onlyLooks';
 import type { Step } from './translateStep';
 
 type Props = {
@@ -122,7 +123,8 @@ export const decideStep = async (props: Props): Promise<Verdict> => {
   const reason = await askHooks(props);
   if (reason) return deny(reason);
 
-  const verdict = judgeRules(await readRuleSets(props), step, folder);
+  const sets = await readRuleSets(props);
+  const verdict = judgeRules(sets, step, folder);
   if (verdict?.kind === 'deny') {
     return deny(`The rule ${verdict.rule} of the user does not allow this.`);
   }
@@ -143,6 +145,14 @@ export const decideStep = async (props: Props): Promise<Verdict> => {
     const decisionReason = 'This can change what agents may do.';
     return ask({ ...blocked, ...(isProtected && { decisionReason }) });
   }
-  if (isShell) return isOwnCopy ? ALLOW : ask();
+  if (isShell) {
+    const isFine = (words: string[]) => allowsPart(sets, words);
+    // A command could open a file that your rules keep closed.
+    const isClosed = sets.some((set) =>
+      [...set.deny, ...set.ask].some((rule) => nameOf(rule) === 'Read')
+    );
+    const looks = !isClosed && onlyLooks(String(input.command), folder, isFine);
+    return isOwnCopy || looks ? ALLOW : ask();
+  }
   return ALLOW;
 };

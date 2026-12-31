@@ -5,18 +5,22 @@ const BLOCKS = 25;
 
 type Props = {
   name: string;
-  span: UsageSchema['limits']['five'];
+  maker: string;
+  span: NonNullable<UsageSchema['limits']['claude']>['five'];
   now: number;
 };
 
-export const Meter = ({ name, span, now }: Props) => {
+export const Meter = ({ name, maker, span, now }: Props) => {
   const used = span && Math.round(span.used);
   const full = ((used ?? 0) / 100) * BLOCKS;
-  const time = span && formatUntil(span.until, now);
+  const time = span?.until ? formatUntil(span.until, now, 12) : null;
+  const unknown = span
+    ? 'No time is given for when it starts again.'
+    : `${maker} gives no number for this right now.`;
 
   return (
     <div className='usage-meter'>
-      <h2>{name}</h2>
+      <h3>{name}</h3>
       {used !== null && <b>{used}%</b>}
       <div
         className='usage-blocks'
@@ -31,7 +35,7 @@ export const Meter = ({ name, span, now }: Props) => {
       <p>
         {time
           ? `Starts again ${/^\d/.test(time) ? 'at' : 'on'} ${time}`
-          : 'Claude gives no number for this right now.'}
+          : unknown}
       </p>
     </div>
   );

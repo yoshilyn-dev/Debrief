@@ -276,6 +276,17 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+.agent-name {
+  display: flex;
+  align-items: center;
+}
+.agent-name b {
+  min-width: 0;
+}
+.agent-name .maker-logo {
+  width: 13px;
+  height: 13px;
+}
 .agent-card small {
   display: block;
   overflow: hidden;

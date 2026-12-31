@@ -1,13 +1,16 @@
-import type { KeyboardEvent } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
 
 import { EFFORT_TEXT } from '~/constants/efforts';
 import type { EffortSchema } from '~shared/contract';
+import type { Maker } from '~shared/makers';
 
 type Props = {
   value: EffortSchema | null;
   levels: EffortSchema[];
   onChange: (effort: EffortSchema) => void;
   none?: string;
+  /** Gives it the colors of that maker. */
+  maker?: Maker;
 };
 
 export const EffortBar = ({
@@ -15,6 +18,7 @@ export const EffortBar = ({
   levels,
   onChange,
   none = 'Up to the model',
+  maker,
 }: Props) => {
   const current = value ? levels.indexOf(value) : -1;
   const name = value ? EFFORT_TEXT[value].name : none;
@@ -43,6 +47,8 @@ export const EffortBar = ({
       <b className='effort-name'>{name}</b>
       <div
         className='effort-bar'
+        data-maker={maker}
+        style={{ '--levels': levels.length } as CSSProperties}
         role='slider'
         tabIndex={0}
         aria-label='Effort'
