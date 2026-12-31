@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 
 import type { createProcesses } from '../createProcesses';
 import { isInside } from '../isInside';
+import { readGit } from '../projects/readGit';
 
 import { createOutput } from './createOutput';
 import { findScripts } from './findScripts';
@@ -22,12 +23,13 @@ type Job = {
 type Props = {
   checkFolder: (path: string) => Promise<void>;
   processes: Pick<ReturnType<typeof createProcesses>, 'add' | 'end' | 'keep'>;
+  startVscode: (folder: string) => Promise<void>;
 };
 
 const MOST_ENDED = 8;
 
 /** What you run yourself, such as a project's own scripts. */
-export const createJobs = ({ checkFolder, processes }: Props) => {
+export const createJobs = ({ checkFolder, processes, startVscode }: Props) => {
   const jobs = new Map<string, Job>();
 
   const find = (id: string) => {
@@ -43,13 +45,21 @@ export const createJobs = ({ checkFolder, processes }: Props) => {
     for (const { about } of ended.slice(0, -MOST_ENDED)) jobs.delete(about.id);
   };
 
-  const start = async (payload: RequestPayload<'startJob'>) => {
-    const { project, folder, command } = payload;
+  const findFolder = async ({
+    project,
+    folder,
+  }: RequestPayload<'readBranch'>) => {
     await checkFolder(project);
-    const cwd = resolve(project, folder);
-    if (!isInside(cwd, project) || !existsSync(cwd)) {
+    const path = resolve(project, folder);
+    if (!isInside(path, project) || !existsSync(path)) {
       throw new Error(`The folder ${folder} is not in this project.`);
     }
+    return path;
+  };
+
+  const start = async (payload: RequestPayload<'startJob'>) => {
+    const { project, folder, command } = payload;
+    const cwd = await findFolder(payload);
     const old = [...jobs.values()].find(
       ({ about }) =>
         about.state !== 'running' &&
@@ -130,6 +140,10 @@ export const createJobs = ({ checkFolder, processes }: Props) => {
       jobs.delete(id);
     },
     read: (id: string) => find(id).output.read(),
+    openInVscode: async (place: RequestPayload<'openInVscode'>) =>
+      startVscode(await findFolder(place)),
+    readBranch: async (place: RequestPayload<'readBranch'>) =>
+      (await readGit(await findFolder(place))).branch,
     findMood: (): 'background' | 'quiet' =>
       [...jobs.values()].some(({ about }) => about.state === 'running')
         ? 'background'

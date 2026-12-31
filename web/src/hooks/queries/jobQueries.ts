@@ -1,6 +1,11 @@
 import { useEffect } from 'react';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { askOffice } from '~/services/officeService';
 import type { RequestPayload } from '~shared/contract';
@@ -57,8 +62,20 @@ export const useRemoveJob = () => {
 };
 
 const terminalKey = (project: string) => ['terminal', project];
+const branchKey = (project: string) => ['branch', project];
+
+/** Waits until the folder is known. */
+export const useBranchQuery = (project: string, folder: string | undefined) =>
+  useQuery({
+    queryKey: [...branchKey(project), folder],
+    queryFn:
+      folder === undefined
+        ? skipToken
+        : () => askOffice('readBranch', { project, folder }),
+  });
 
 export const useTerminalQuery = (project: string) => {
+  const client = useQueryClient();
   const query = useQuery({
     queryKey: terminalKey(project),
     queryFn: () => askOffice('readTerminal', { project }),
@@ -70,8 +87,11 @@ export const useTerminalQuery = (project: string) => {
   const isBusy = query.data?.isBusy;
   // The last words can come just after the command ended.
   useEffect(() => {
-    if (isBusy === false) refetch();
-  }, [isBusy, refetch]);
+    if (isBusy !== false) return;
+    refetch();
+    // It can have switched to another branch.
+    client.invalidateQueries({ queryKey: branchKey(project) });
+  }, [isBusy, refetch, client, project]);
   return query;
 };
 
@@ -108,7 +128,8 @@ export const useRestartTerminal = (project: string) => {
   });
 };
 
-export const useOpenInVscode = (project: string) =>
+export const useOpenInVscode = () =>
   useMutation({
-    mutationFn: () => askOffice('openInVscode', { project }),
+    mutationFn: (place: RequestPayload<'openInVscode'>) =>
+      askOffice('openInVscode', place),
   });

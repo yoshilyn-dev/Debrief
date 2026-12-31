@@ -12,12 +12,17 @@ export const hashBlob = (bytes: Buffer): string =>
     .update(bytes)
     .digest('hex');
 
+/** Byte for byte, so that text in another encoding stays what it is. */
+export const toUnixEnds = (bytes: Buffer): Buffer =>
+  bytes.includes(0)
+    ? bytes
+    : Buffer.from(bytes.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
+
 /** Git on Windows can change the line ends, and that is not your change. */
 export const isBlob = (bytes: Buffer, sha: string): boolean => {
   if (hashBlob(bytes) === sha) return true;
   if (bytes.includes(0)) return false;
-  // Byte for byte, so that text in another encoding stays what it is.
-  const unix = bytes.toString('latin1').replaceAll('\r\n', '\n');
+  const unix = toUnixEnds(bytes).toString('latin1');
   return [unix, unix.replaceAll('\n', '\r\n')].some(
     (text) => hashBlob(Buffer.from(text, 'latin1')) === sha
   );

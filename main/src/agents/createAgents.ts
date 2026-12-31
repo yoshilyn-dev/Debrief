@@ -58,10 +58,13 @@ export const createAgents = (
     return agents.filter(({ name }) => agentNameSchema.safeParse(name).success);
   };
 
+  /** Also the ones that `list` hides behind an agent of the project. */
+  const listYours = () => readFolder(join(userFolder, 'agents'), 'user');
+
   const list = async (project: string) => {
     const [own, yours] = await Promise.all([
       readFolder(join(project, '.claude', 'agents'), 'project'),
-      readFolder(join(userFolder, 'agents'), 'user'),
+      listYours(),
     ]);
     const all = new Map<string, AgentSchema>();
     for (const agent of [...own, ...yours]) {
@@ -151,7 +154,7 @@ export const createAgents = (
   };
 
   return {
-    ...{ list, find, save: saveOne, saveFile, startTeam },
+    ...{ list, listYours, find, save: saveOne, saveFile, startTeam },
     ...{ listVersions, keepVersion },
   };
 };

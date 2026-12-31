@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 
+import { AntigravitySwitch } from '../AntigravitySwitch/AntigravitySwitch';
 import { MdFile } from '../MdFile/MdFile';
 import { NoticeSwitch } from '../NoticeSwitch/NoticeSwitch';
 import { Phone } from '../Phone/Phone';
+import { UsualModel } from '../UsualModel/UsualModel';
 
 import { Amount } from '~/components/Amount/Amount';
 import { Chips } from '~/components/Chips/Chips';
@@ -128,6 +130,8 @@ export const General = ({
           onChange={({ target }) => onDark(target.checked)}
         />
       </label>
+      <AntigravitySwitch />
+      <UsualModel />
       <NoticeSwitch />
       <Phone />
       {agents.length > 0 && (

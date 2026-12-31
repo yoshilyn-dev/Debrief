@@ -10,10 +10,11 @@ import type { createAsks } from './chats/createAsks';
 import type { createChats } from './chats/createChats';
 import type { createHistory } from './chats/createHistory';
 import { CLAUDE_FOLDER } from './claude/claudeFolder';
-import type { createClaude } from './claude/createClaude';
+import type { createMakers } from './createMakers';
 import type { createNotices } from './createNotices';
 import type { createJobs } from './jobs/createJobs';
 import type { createTerminals } from './jobs/createTerminals';
+import type { createOldSetups } from './oldSetups/createOldSetups';
 import type { createChanges } from './projects/createChanges';
 import type { createProjects } from './projects/createProjects';
 import { findRepos } from './projects/findRepos';
@@ -21,6 +22,8 @@ import type { createRemote } from './remote/createRemote';
 import { countMatches } from './rules/countMatches';
 import type { createRules } from './rules/createRules';
 import { listFiles } from './rules/listFiles';
+import { RULES } from './rules/listRuleFiles';
+import type { createSetupRepos } from './setupRepos/createSetupRepos';
 import type { createOnline } from './skills/createOnline';
 import type { createSkills } from './skills/createSkills';
 import type { createSources } from './skills/createSources';
@@ -35,6 +38,7 @@ import {
   requestSchemas,
   type VersionSchema,
 } from '~shared/contract';
+import { nameAgent } from '~shared/nameAgent';
 
 type Handlers = {
   [N in RequestName]: (
@@ -43,7 +47,7 @@ type Handlers = {
 };
 
 type Props = {
-  claude: ReturnType<typeof createClaude>;
+  claude: Awaited<ReturnType<typeof createMakers>>;
   history: ReturnType<typeof createHistory>;
   projects: ReturnType<typeof createProjects>;
   changes: ReturnType<typeof createChanges>;
@@ -52,6 +56,8 @@ type Props = {
   agents: ReturnType<typeof createAgents>;
   archive: ReturnType<typeof createArchive>;
   setup: ReturnType<typeof createSetup>;
+  oldSetups: ReturnType<typeof createOldSetups>;
+  setupRepos: ReturnType<typeof createSetupRepos>;
   skills: ReturnType<typeof createSkills>;
   rules: ReturnType<typeof createRules>;
   online: ReturnType<typeof createOnline>;
@@ -84,14 +90,29 @@ export const createAnswer = (props: Props) => {
   const { claude, history, projects, chats, transcribe, remote } = props;
   const { changes, asks, agents, setup, skills, boards, jobs } = props;
   const { terminals, notices, online, sources, rules, archive } = props;
-  const refreshAfter = async <T>(project: string, work: () => Promise<T>) => {
+  const { oldSetups, setupRepos } = props;
+  /** With a reason, `work` only happens when the setup was kept. */
+  const keepFirst = async <T>(
+    project: string,
+    work: () => Promise<T>,
+    why?: string
+  ) => {
     await projects.check(project);
-    const result = await work();
+    if (why) await oldSetups.keepBefore(project, why);
+    else await oldSetups.keepDaily(project);
+    return work();
+  };
+  const refreshAfter = async <T>(
+    project: string,
+    work: () => Promise<T>,
+    why?: string
+  ) => {
+    const result = await keepFirst(project, work, why);
     await boards.refresh(project);
     return result;
   };
-  const setUp = (project: string, work: () => Promise<unknown>) =>
-    nothing(refreshAfter(project, work));
+  const setUp = (project: string, work: () => Promise<unknown>, why?: string) =>
+    nothing(refreshAfter(project, work, why));
   const readUsage = createUsage({
     folder: join(CLAUDE_FOLDER, 'projects'),
     askLimits: claude.usage,
@@ -102,6 +123,9 @@ export const createAnswer = (props: Props) => {
     account: claude.account,
     signIn: claude.signIn,
     models: claude.models,
+    antigravity: claude.antigravity,
+    turnAntigravity: ({ on }) => nothing(claude.turnAntigravity(on)),
+    setUsualModel: ({ model }) => nothing(claude.setUsualModel(model)),
 
     listProjects: projects.list,
     addProject: async () => {
@@ -153,7 +177,11 @@ export const createAnswer = (props: Props) => {
       await projects.check(project);
       const agent = await agents.find(project, name);
       const written = await skills.write(project, project, agent.skills);
-      return chats.startTrial({ project, agent, skills: written, text });
+      const usual = agent.model === 'inherit' ? await claude.findUsual() : null;
+      const model = usual ?? agent.model;
+      return chats.startTrial({
+        ...{ project, agent: { ...agent, model }, skills: written, text },
+      });
     },
     sendTrial: (message) => nothing(chats.sendTrial(message)),
     closeTrial: ({ chatId }) => nothing(chats.closeTrial(chatId)),
@@ -163,12 +191,24 @@ export const createAnswer = (props: Props) => {
       await projects.check(project);
       return setup.read(project);
     },
-    saveFlow: ({ project, flow }) =>
-      setUp(project, () => setup.saveFlow(project, flow)),
+    saveFlow: async ({ project, flow }) => {
+      await projects.check(project);
+      const left = new Set(flow.routes.map(({ id }) => id));
+      const gone = (await setup.readFlow(project)).routes
+        .filter(({ id }) => !left.has(id))
+        .map(({ name }) => name)
+        .join(', ');
+      const why = gone ? `Before removing the workflow ${gone}` : undefined;
+      return setUp(project, () => setup.saveFlow(project, flow), why);
+    },
     saveAgent: ({ project, agent, was }) =>
       setUp(project, () => setup.saveAgent(project, agent, was)),
     archiveAgent: ({ project, name, mascot }) =>
-      setUp(project, () => archive.add(project, name, mascot)),
+      setUp(
+        project,
+        () => archive.add(project, name, mascot),
+        `Before archiving ${nameAgent(name)}`
+      ),
     listArchivedAgents: async ({ project }) => {
       await projects.check(project);
       return archive.list(project);
@@ -189,6 +229,73 @@ export const createAnswer = (props: Props) => {
     },
     startTeam: ({ project }) => setUp(project, () => setup.startTeam(project)),
 
+    listOldSetups: async ({ project }) => {
+      await projects.check(project);
+      return oldSetups.list(project);
+    },
+    keepSetup: async ({ project, name }) => {
+      await projects.check(project);
+      return nothing(oldSetups.keep(project, name));
+    },
+    readOldSetup: async ({ project, id }) => {
+      await projects.check(project);
+      return { changes: await oldSetups.read(project, id) };
+    },
+    restoreOldSetup: async ({ project, id }) => {
+      await projects.check(project);
+      return nothing(
+        boards.rest(project, () => oldSetups.restore(project, id))
+      );
+    },
+    deleteOldSetup: async ({ project, id }) => {
+      await projects.check(project);
+      return nothing(oldSetups.remove(project, id));
+    },
+
+    lookAtRepo: ({ url }) => setupRepos.lookAt(url),
+    linkSetupRepo: async ({ project, ...place }) => {
+      await projects.check(project);
+      return nothing(setupRepos.link(project, place));
+    },
+    unlinkSetupRepo: async ({ project }) => {
+      await projects.check(project);
+      return nothing(setupRepos.unlink(project));
+    },
+    readSetupRepo: async ({ project }) => {
+      await projects.check(project);
+      return setupRepos.read(project);
+    },
+    checkSetupRepo: async ({ project, asked }) => {
+      await projects.check(project);
+      return setupRepos.check(project, asked);
+    },
+    readSetupItem: async ({ project, id }) => {
+      await projects.check(project);
+      return setupRepos.readItem(project, id);
+    },
+    sendSetup: async ({ project, ...wish }) => {
+      await projects.check(project);
+      return setupRepos.send(project, wish);
+    },
+    takeSetup: async ({ project, ...wish }) => {
+      await projects.check(project);
+      return nothing(
+        boards.rest(project, () => setupRepos.take(project, wish))
+      );
+    },
+    readFromShared: async ({ project }) => {
+      await projects.check(project);
+      return setupRepos.readShared(project);
+    },
+    bringFromShared: async ({ project, ...wish }) => {
+      await projects.check(project);
+      return setupRepos.bring(project, wish);
+    },
+    startSetupBranch: async ({ project, ...place }) => {
+      await projects.check(project);
+      return nothing(setupRepos.startBranch(project, place));
+    },
+
     listSkills: async ({ project }) => {
       await projects.check(project);
       return skills.list(project);
@@ -205,7 +312,12 @@ export const createAnswer = (props: Props) => {
       return folder ? skills.pick(project, folder) : null;
     },
     addSkill: ({ project }) => setUp(project, () => skills.add(project)),
-    removeSkill: (skill) => setUp(skill.project, () => skills.remove(skill)),
+    removeSkill: (skill) =>
+      setUp(
+        skill.project,
+        () => skills.remove(skill),
+        `Before removing the skill ${skill.name}`
+      ),
 
     listRules: async ({ project }) => {
       await projects.check(project);
@@ -219,7 +331,11 @@ export const createAnswer = (props: Props) => {
       refreshAfter(project, () => rules.create(project, name)),
     saveRule: (rule) => refreshAfter(rule.project, () => rules.save(rule)),
     removeRule: ({ project, path }) =>
-      setUp(project, () => rules.remove(project, path)),
+      setUp(
+        project,
+        () => rules.remove(project, path),
+        `Before removing the rules file ${path.replace(`${RULES}/`, '')}`
+      ),
     listRuleVersions: async ({ project, path }) => {
       await projects.check(project);
       return rules.listVersions(project, path);
@@ -267,16 +383,25 @@ export const createAnswer = (props: Props) => {
     readBoard: ({ project }) => boards.read(project),
     listTickets: boards.listTickets,
     readTicket: boards.readTicket,
-    pauseBoard: (choice) => nothing(boards.pause(choice)),
-    continueBoard: ({ project }) => nothing(boards.goPast(project)),
-    createTicket: boards.create,
-    startSwarm: boards.startSwarm,
-    messageTicket: (message) => nothing(boards.message(message)),
-    passTicket: (ticket) => nothing(boards.pass(ticket)),
-    retryTicket: (ticket) => nothing(boards.retry(ticket)),
+    pauseBoard: (choice) => {
+      const work = () => boards.pause(choice);
+      return nothing(choice.paused ? work() : keepFirst(choice.project, work));
+    },
+    continueBoard: ({ project }) =>
+      nothing(keepFirst(project, () => boards.goPast(project))),
+    createTicket: (wish) => keepFirst(wish.project, () => boards.create(wish)),
+    startSwarm: (wish) =>
+      keepFirst(wish.project, () => boards.startSwarm(wish)),
+    messageTicket: (message) =>
+      nothing(keepFirst(message.project, () => boards.message(message))),
+    passTicket: (ticket) =>
+      nothing(keepFirst(ticket.project, () => boards.pass(ticket))),
+    retryTicket: (ticket) =>
+      nothing(keepFirst(ticket.project, () => boards.retry(ticket))),
     stopTicket: (ticket) => nothing(boards.stop(ticket)),
     ticketChanges: boards.listChanges,
-    mergeTicket: (ticket) => nothing(boards.merge(ticket)),
+    mergeTicket: (ticket) =>
+      nothing(keepFirst(ticket.project, () => boards.merge(ticket))),
     discardTicket: (ticket) => nothing(boards.discard(ticket)),
 
     listScripts: ({ project }) => jobs.listScripts(project),
@@ -285,12 +410,13 @@ export const createAnswer = (props: Props) => {
     stopJob: ({ id }) => nothing(jobs.stop(id)),
     removeJob: ({ id }) => nothing(jobs.remove(id)),
     readOutput: ({ id }) => jobs.read(id),
+    openInVscode: (place) => nothing(jobs.openInVscode(place)),
+    readBranch: jobs.readBranch,
 
     runInTerminal: (work) => nothing(terminals.run(work)),
     readTerminal: ({ project }) => terminals.read(project),
     stopTerminal: ({ project }) => nothing(terminals.stop(project)),
     restartTerminal: ({ project }) => nothing(terminals.restart(project)),
-    openInVscode: ({ project }) => nothing(terminals.openInVscode(project)),
 
     usage: () => readUsage(),
 

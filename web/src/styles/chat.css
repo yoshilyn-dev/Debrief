@@ -26,23 +26,6 @@
   padding: 6px 14px;
   font-size: 14px;
 }
-.chat-head:has(> .round) {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-.chat-head .round {
-  width: 32px;
-  height: 32px;
-  margin: -2px -12px 0 -8px;
-}
-.chat-head svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 .chat-head p {
   display: flex;
   flex-wrap: wrap;
@@ -395,9 +378,6 @@ button.step[aria-expanded="true"] {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
-}
-.chat-head .buttons {
-  margin-top: 0;
 }
 .buttons + small {
   display: block;

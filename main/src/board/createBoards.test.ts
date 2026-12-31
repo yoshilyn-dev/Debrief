@@ -29,6 +29,7 @@ import {
   type FlowSchema,
   flowSchema,
 } from '~shared/board';
+import { findMaker, type Maker } from '~shared/makers';
 import { draftRoute } from '~shared/routes/draftRoute';
 import { USUAL_STEPS } from '~shared/steps';
 
@@ -95,6 +96,8 @@ describe('createBoards', () => {
   let shown: BoardSchema | undefined;
   let changes: [WholeBoard | null, WholeBoard][];
   let conflicts: string[];
+  let usual: string | null;
+  let makers: Map<string, Maker>;
   const skills = {
     write: vi.fn(async () => ({ text: '', missed: [] as string[] })),
   };
@@ -115,12 +118,14 @@ describe('createBoards', () => {
     boards = createBoards({
       folder: join(root, 'boards'),
       claude: fake.claude,
+      findUsual: async () => usual,
       asks,
       agents,
       setup: { readFlow: async () => flow },
       skills,
       copies,
-      findChatEnd: async (id) => (id ? 1 : 0),
+      findChatEnd: async (id, maker) =>
+        !maker || maker === (makers.get(id) ?? 'claude') ? 1 : 0,
       checkFolder: async (path) => {
         if (path !== project) throw new Error('not trusted');
       },
@@ -169,6 +174,8 @@ describe('createBoards', () => {
     project = join(root, 'shop');
     mkdirSync(project);
     conflicts = [];
+    usual = null;
+    makers = new Map();
     changes = [];
     flow = { ...FLOW };
     const agents = start();
@@ -190,6 +197,31 @@ describe('createBoards', () => {
     await boards.stop({ project, ticket: 1 });
     await until(() => findShown()?.need === 'stuck');
     expect(changes.at(-1)?.[0]).toBe(changes.at(-2)?.[1]);
+  });
+
+  it('does not rest while a ticket is worked on', async () => {
+    await startOne();
+    const work = vi.fn(async () => undefined);
+    await expect(boards.rest(project, work)).rejects.toThrow(
+      'A ticket in this project is being worked on. Try again once it is done.'
+    );
+    expect(work).not.toHaveBeenCalled();
+  });
+
+  it('starts nothing while it rests, and goes on after an error', async () => {
+    const work = async () => {
+      await boards.create({ project, text: 'One' });
+      await boards.pause({ project, paused: false });
+      expect(fake.sessions).toHaveLength(0);
+      expect((await boards.list())[0]?.working).toBe(0);
+      const merge = boards.merge({ project, ticket: 1 });
+      await expect(merge).rejects.toThrow('being replaced right now');
+      const other = boards.rest(project, async () => undefined);
+      await expect(other).rejects.toThrow('being replaced right now');
+      throw new Error('Full.');
+    };
+    await expect(boards.rest(project, work)).rejects.toThrow('Full.');
+    await at('translator');
   });
 
   it('takes a request from your words to a merge', async () => {
@@ -286,6 +318,83 @@ describe('createBoards', () => {
     translator.hand(SPEC);
     const manager = await at('project-manager');
     expect(manager.options).toMatchObject({ model: 'opus', effort: 'medium' });
+  });
+
+  const GEMINI = 'antigravity/Fake 1 (High)';
+  const setModel = (name: string, model: string) => {
+    const file = join(project, `.claude/agents/${name}.md`);
+    const text = readFileSync(file, 'utf8');
+    writeFileSync(file, text.replace(/^model: .*$/m, `model: ${model}`));
+  };
+
+  it('uses the default from Setup only for an agent without a model', async () => {
+    usual = GEMINI;
+    setModel('translator', 'inherit');
+    (await startOne()).hand(SPEC);
+    expect((await at('translator')).options.model).toBe(GEMINI);
+    expect((await at('translator')).place).toEqual({ isOwnCopy: true });
+    const manager = await at('project-manager');
+    expect(manager.options.model).toBe('sonnet');
+    await boards.create({ project, text: 'Two', model: 'opus' });
+    expect((await at('translator', 1)).options.model).toBe('opus');
+  });
+
+  it('leaves the model to Claude Code without a default', async () => {
+    setModel('translator', 'inherit');
+    expect((await startOne()).options.model).toBeUndefined();
+  });
+
+  it('starts a new conversation only when the maker changed', async () => {
+    flow = { ...flow, ...wireTeam('backend') };
+    await boards.create({ project, text: 'Quick fix' });
+    const first = await at('backend');
+    const again = async (nth: number) => {
+      await boards.stop({ project, ticket: 1 });
+      await boards.retry({ project, ticket: 1 });
+      const next = await at('backend', nth);
+      await until(() => next.pushed.length);
+      return next;
+    };
+    setModel('backend', GEMINI);
+    const second = await again(1);
+    expect(second.options).toMatchObject({ model: GEMINI });
+    expect(second.options.resume).toBeUndefined();
+    expect(second.options.sessionId).not.toBe(first.options.sessionId);
+    expect(second.pushed[0]).toContain('Your step: build the ticket below.');
+    expect(second.pushed[0]).toContain('Quick fix');
+    makers.set(
+      second.options.sessionId ?? '',
+      findMaker(second.options.model ?? '')
+    );
+    const third = await again(2);
+    expect(third.options.resume).toBe(second.options.sessionId);
+    expect(third.pushed[0]).toContain('Go on where you stopped');
+
+    // The first one missed what the other did, so it does not go on in that.
+    setModel('backend', 'sonnet');
+    const fourth = await again(3);
+    expect(fourth.options.resume).toBeUndefined();
+    const chats = [first, second, fourth].map(
+      ({ options }) => options.sessionId ?? ''
+    );
+    const [ticket] = await readTickets(boards, project);
+    expect(ticket?.runs.map(({ chatId }) => chatId)).toEqual(chats);
+    expect(chats.every(boards.isTicketChat)).toBe(true);
+  });
+
+  it('counts no tokens of Antigravity, and stops when it fails', async () => {
+    setModel('translator', GEMINI);
+    const translator = await startOne();
+    count(translator, 60_000);
+    const resetsAt = Math.round(Date.now() / 1000) + 3600;
+    const rate_limit_info = { status: 'rejected', resetsAt };
+    // From a Claude agent at the same time.
+    translator.send({ type: 'rate_limit_event', rate_limit_info });
+    const errors = ['Your Google limit is used up.'];
+    translator.send({ type: 'result', subtype: 'error', errors });
+    await settled(['1 spec stuck']);
+    const [ticket] = await readTickets(boards, project);
+    expect(ticket).toMatchObject({ tokens: 0, problem: errors[0] });
   });
 
   it('opens a board from before tickets had a model', async () => {
@@ -694,6 +803,7 @@ describe('createBoards', () => {
     await boards.create({ project, text: 'Quick fix' });
     const backend = await at('backend');
     expect(backend.options.cwd).toBe(project);
+    expect(backend.place).toEqual({ isOwnCopy: false });
     backend.hand(BUILT);
     await settled(['1 done done']);
     expect((await say())[0]).toContain('change your files directly');

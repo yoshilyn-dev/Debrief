@@ -79,6 +79,26 @@ While you work on the app itself, use `npm run dev` instead.
   can be open at a time.
 - **Your data:** boards and settings are in `%APPDATA%\office`.
 
+### Antigravity
+
+Antigravity is optional. With it, your agents and chats can also use the Gemini
+models of your Google plan, next to Claude.
+
+1. Install the Antigravity CLI from
+   [antigravity.google](https://antigravity.google). The Antigravity app alone is
+   not enough.
+2. Run `agy` once in a terminal and sign in with Google.
+3. In Debrief, open **Setup** and turn on **Antigravity**.
+
+- **The plugin:** turning it on adds a small plugin called `debrief` to
+  Antigravity, in `~/.gemini/config/plugins`. Through it, Debrief checks every
+  step before it happens, and the agent can ask you something. When you use `agy`
+  yourself, the plugin does nothing. Turning Antigravity off removes it.
+- **Your rules count:** what your project settings in `.claude` allow or forbid
+  is the same for Antigravity.
+- **Its own terms:** `agy` is made by Google and falls under Google's own terms.
+  Debrief does not contain it.
+
 ### Phone and tablet
 
 The phone version is a web page that your own computer serves. It goes through

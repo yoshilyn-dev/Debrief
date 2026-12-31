@@ -6,6 +6,7 @@ type Props = Parameters<typeof createBoards>[0];
 export type Session = {
   name: string;
   options: Options;
+  place?: { isOwnCopy: boolean };
   pushed: string[];
   isClosed: boolean;
   linger: number;
@@ -25,13 +26,14 @@ export const createFakeClaude = () => {
     checkPlan: async () => {},
     usage: async (): Promise<unknown> => null,
   };
-  const open = (options: Options) => {
+  const open = (options: Options, place?: Session['place']) => {
     const waiting: unknown[] = [];
     let wake: (() => void) | undefined;
     const ids: string[] = [];
     const session: Session = {
       name: options.agent ?? '',
       options,
+      place,
       pushed: [],
       isClosed: false,
       linger: 0,

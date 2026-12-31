@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { toDefinition } from '../agents/toDefinition';
 import type { createAsks } from '../chats/createAsks';
 import { readMessage } from '../chats/readMessage';
-import type { createClaude } from '../claude/createClaude';
+import type { createMakers } from '../createMakers';
 
 import { checkAction } from './checkAction';
 import { createTokenCount } from './createTokenCount';
@@ -29,6 +29,7 @@ import { MOST_TURNS } from '~shared/agents/mostTurns';
 import { readAgent } from '~shared/agents/readAgent';
 import type { AgentSchema } from '~shared/board';
 import type { AskSchema } from '~shared/contract';
+import { findMaker, nameMaker } from '~shared/makers';
 
 type Outcome =
   | { kind: 'result'; result: Result | Picked }
@@ -37,7 +38,7 @@ type Outcome =
   | { kind: 'failed' | 'limit'; problem: string };
 
 type Props = {
-  claude: Pick<ReturnType<typeof createClaude>, 'open'>;
+  claude: Pick<Awaited<ReturnType<typeof createMakers>>, 'open'>;
   asks: Pick<ReturnType<typeof createAsks>, 'listen'>;
   agent: AgentSchema;
   /** The text of its skills. */
@@ -75,6 +76,7 @@ export const startRun = (props: Props) => {
   const { agent, job, ways, place, chatId, isResumed, prompt, rules } = props;
   const { folder, root, copy, mayCommit } = place;
   const own = job === 'check' ? [SEND, MARK] : [SEND];
+  const maker = nameMaker(findMaker(agent.model));
   const countTokens = createTokenCount();
   const unread = new Map<string, string[]>();
   const early: string[] = [];
@@ -172,7 +174,7 @@ export const startRun = (props: Props) => {
       },
     }),
   };
-  const link = props.claude.open(options);
+  const link = props.claude.open(options, { isOwnCopy: root !== copy });
 
   const push = (text: string, said: string[]) => {
     const id = randomUUID();
@@ -201,7 +203,7 @@ export const startRun = (props: Props) => {
           props.onAct(`${item.label} ${item.detail}`.trim());
         }
       }
-      props.onTokens(countTokens(message));
+      if (maker === 'Claude') props.onTokens(countTokens(message));
       if (message.type !== 'result') continue;
       if (isStopped) return { kind: 'stopped' };
       if (message.subtype === 'error_max_turns') {
@@ -209,7 +211,7 @@ export const startRun = (props: Props) => {
         return { kind: 'limit', problem };
       }
       if (message.subtype !== 'success') {
-        const problem = message.errors.join('\n') || 'Claude had a problem.';
+        const problem = message.errors.join('\n') || `${maker} had a problem.`;
         return { kind: 'failed', problem };
       }
       // It goes on by itself with what it did not read yet.
@@ -225,7 +227,7 @@ export const startRun = (props: Props) => {
       return { kind: 'failed', problem };
     }
     if (isStopped) return { kind: 'stopped' };
-    return { kind: 'failed', problem: 'Claude closed before it was done.' };
+    return { kind: 'failed', problem: `${maker} closed before it was done.` };
   };
 
   const finish = async (): Promise<Outcome> => {

@@ -12,6 +12,7 @@ import { LiveReply } from '../Chat/components/LiveReply/LiveReply';
 import { Message } from '../Chat/components/Message/Message';
 import { Status } from '../Chat/components/Status/Status';
 
+import { BackBar } from '~/components/BackBar/BackBar';
 import { Problem } from '~/components/Problem/Problem';
 import {
   useChatQuery,
@@ -143,23 +144,19 @@ export const TryChat = ({
       hidden={hidden}
     >
       <header className='chat-head'>
+        <BackBar to={name} onBack={onClose} />
         <h2 title={name}>{`Try ${name}`}</h2>
-        <div className='buttons'>
-          {chatId && (
-            <button type='button' className='button line' onClick={onStartOver}>
-              Start over
-            </button>
-          )}
-          <button type='button' className='button line' onClick={onClose}>
-            Close
+        {chatId && (
+          <button type='button' className='button line' onClick={onStartOver}>
+            Start over
           </button>
-        </div>
+        )}
       </header>
       <Feed key={chat ? 'chat' : 'empty'} items={items} sent={sent}>
         {!chatId && !waiting.length && (
           <p className='note'>
             This uses the saved version of the agent. It can read the project,
-            but it changes nothing. The chat is gone once you close it.
+            but it changes nothing. The chat is gone once you go back.
           </p>
         )}
         {read.isError && !chat && (

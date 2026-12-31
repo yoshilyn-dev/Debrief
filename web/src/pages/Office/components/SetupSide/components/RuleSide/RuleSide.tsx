@@ -1,6 +1,7 @@
 import { NewRule } from './components/NewRule/NewRule';
 import { RulePanel } from './components/RulePanel/RulePanel';
 
+import { BackBar } from '~/components/BackBar/BackBar';
 import { Problem } from '~/components/Problem/Problem';
 import type { OpenRule } from '~/constants/setupTabs';
 import { useRemoveRule, useRulesQuery } from '~/hooks/queries/ruleQueries';
@@ -16,12 +17,15 @@ export const RuleSide = ({ project, open, onOpen }: Props) => {
   const remove = useRemoveRule(project);
   const path = open?.kind === 'file' ? open.path : null;
   const rule = rules?.find((each) => each.path === path);
+  const isStuck = remove.isError && remove.variables === path;
+  const isNothing = rules && !rule && open?.kind !== 'new' && !isStuck;
 
   return (
     <section
       className='detail setup-side skill-side agent-side'
       aria-label='About the rules'
     >
+      {open && !isNothing && <BackBar to='Rules' onBack={() => onOpen(null)} />}
       {open?.kind === 'new' && <NewRule project={project} onOpen={onOpen} />}
       {rule && (
         <RulePanel
@@ -35,10 +39,10 @@ export const RuleSide = ({ project, open, onOpen }: Props) => {
         />
       )}
       {/* Also without the file: it can be gone, with an agent left to do. */}
-      {remove.isError && remove.variables === path && (
+      {isStuck && (
         <Problem text='It could not be removed.' error={remove.error} />
       )}
-      {rules && !rule && open?.kind !== 'new' && !remove.isError && (
+      {isNothing && (
         <div className='nothing'>
           <h2>No rules file is open</h2>
           <p>

@@ -11,7 +11,7 @@ export const checkPicture = (
   const known = TYPES.find((one) => one === type);
   if (!known) {
     return {
-      problem: `${name} is not a picture Claude can see. Use a PNG, JPEG, GIF or WebP file.`,
+      problem: `${name} is not a picture that works here. Use a PNG, JPEG, GIF or WebP file.`,
     };
   }
   if (size > MAX_SIZE) {

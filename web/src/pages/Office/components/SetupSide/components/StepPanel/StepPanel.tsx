@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import { Remove } from '../Remove/Remove';
 
+import { BackBar } from '~/components/BackBar/BackBar';
 import { Picker } from '~/components/Picker/Picker';
 import { KIND_TEXT, SHARE_TEXT } from '~/constants/kinds';
 import { changeKind } from '~/utils/changeKind';
@@ -46,6 +47,7 @@ export const StepPanel = ({
 
   return (
     <>
+      <BackBar to='All settings' onBack={onAllSettings} />
       <h2>{name}</h2>
       <p>
         {using.length > 1
@@ -68,9 +70,6 @@ export const StepPanel = ({
           onClick={() => move(1)}
         >
           Move later
-        </button>
-        <button type='button' className='button line' onClick={onAllSettings}>
-          All settings
         </button>
       </div>
       <div className='field across'>

@@ -9,6 +9,7 @@ const model = (id: string, efforts: ModelSchema['efforts']): ModelSchema => ({
   name: id,
   about: '',
   efforts,
+  maker: 'claude',
 });
 const models = [
   model('sonnet', ['low', 'medium', 'high']),

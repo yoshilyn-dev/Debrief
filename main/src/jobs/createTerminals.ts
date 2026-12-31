@@ -27,7 +27,6 @@ type Terminal = {
 type Props = {
   checkFolder: (path: string) => Promise<void>;
   processes: Pick<ReturnType<typeof createProcesses>, 'add' | 'end' | 'keep'>;
-  startVscode: (folder: string) => Promise<void>;
 };
 
 const add = (terminal: Terminal, text: string) => {
@@ -39,11 +38,7 @@ const addLine = (terminal: Terminal, line: string) =>
   add(terminal, `${terminal.isMidLine ? '\n' : ''}${line}\n`);
 
 /** One shell per project, so that `cd` carries over to the next command. */
-export const createTerminals = ({
-  checkFolder,
-  processes,
-  startVscode,
-}: Props) => {
+export const createTerminals = ({ checkFolder, processes }: Props) => {
   const terminals = new Map<string, Terminal>();
 
   const find = async (project: string) => {
@@ -162,10 +157,6 @@ export const createTerminals = ({
       const terminal = await find(project);
       await end(terminal);
       if (!terminal.shell) open(terminal);
-    },
-    openInVscode: async (project: string) => {
-      const { shell } = await find(project);
-      await startVscode(resolve(project, shell?.folder ?? ''));
     },
     /** An idle shell never ends by itself, so closing the app would wait. */
     closeAll: () => Promise.allSettled([...terminals.values()].map(end)),

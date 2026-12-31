@@ -34,29 +34,32 @@
 }
 .setup :where(.tabs) > button {
   max-width: 100%;
-  padding: 6px 13px;
+  padding: 5px 12px;
   overflow: hidden;
   border-radius: 9px;
   color: var(--on-quiet);
   font-weight: 600;
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 21px;
   text-overflow: ellipsis;
   white-space: nowrap;
   outline-offset: -3px;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
 }
 .setup :where(.tabs) > button:where(:hover) {
   background: #232323;
   color: var(--on);
 }
 .setup :where(.tabs) > [aria-current="true"] {
-  background: var(--on);
-  color: var(--ink);
+  background: none;
+  color: var(--on);
+}
+.setup .tabs.setup-tabs {
+  gap: 2px;
+  margin: 4px 26px 12px;
+  padding: 4px;
 }
 .setup :where(.tabs) > .picker {
+  overflow: visible;
   color: var(--on);
 }
 /* Over the page, so nothing moves when it comes and goes. */
@@ -445,7 +448,11 @@
   background: #3a3a3a;
   font-size: 13px;
 }
-.shelf .picker:where(:hover, [aria-expanded="true"]) {
+.shelf .picker:where(:hover) {
+  background: #4a4a4a;
+  color: var(--on);
+}
+.shelf .picker:where([aria-expanded="true"]) {
   background: var(--on);
   color: var(--ink);
 }
@@ -490,7 +497,11 @@
   font-size: 18px;
   line-height: 1;
 }
-.add-step .picker:where(:enabled:hover, [aria-expanded="true"]) {
+.add-step .picker:where(:enabled:hover) {
+  background: #303030;
+  color: var(--on);
+}
+.add-step .picker:where([aria-expanded="true"]) {
   background: var(--on);
   color: var(--ink);
 }
@@ -558,6 +569,10 @@
   }
 }
 @container (max-width: 960px) {
+  .setup .tabs.setup-tabs {
+    max-width: calc(100% - 36px);
+    margin: 2px 18px 10px;
+  }
   .route-bar {
     padding: 4px 18px 10px;
   }
@@ -604,8 +619,9 @@
     flex: 1 0 100%;
     flex-wrap: nowrap;
     order: 1;
-    margin: 0 -18px;
-    padding: 0 18px;
+    /* The room above is for a button that lifts. */
+    margin: -2px -18px;
+    padding: 2px 18px;
     overflow-x: auto;
     scroll-padding: 0 160px 0 18px;
     scrollbar-width: none;
@@ -642,7 +658,6 @@
   .team-step,
   .shelf,
   .agent-card,
-  .setup :where(.tabs) > button,
   .shelf li {
     transition: none;
   }

@@ -4,6 +4,7 @@ import { PickedSkill } from './components/PickedSkill/PickedSkill';
 import { SkillPanel } from './components/SkillPanel/SkillPanel';
 import { UpdateSkill } from './components/UpdateSkill/UpdateSkill';
 
+import { BackBar } from '~/components/BackBar/BackBar';
 import type { OpenSkill } from '~/constants/setupTabs';
 import { useSkillsQuery } from '~/hooks/queries/skillQueries';
 import { findTwin } from '~/utils/findTwin';
@@ -21,9 +22,21 @@ export const SkillSide = ({ project, open, onOpen }: Props) => {
     skills.find(
       ({ scope, name }) => scope === open.scope && name === open.name
     );
+  const isNothing = !open || (open.kind === 'skill' && !skill);
 
   return (
     <section className='detail setup-side skill-side' aria-label='Skill'>
+      {!isNothing &&
+        (open.kind === 'update' ? (
+          <BackBar
+            to={open.name}
+            onBack={() =>
+              onOpen({ kind: 'skill', scope: 'project', name: open.name })
+            }
+          />
+        ) : (
+          <BackBar to='Skills' onBack={() => onOpen(null)} />
+        ))}
       {open?.kind === 'new' && <NewSkill project={project} onOpen={onOpen} />}
       {open?.kind === 'picked' && (
         <PickedSkill project={project} picked={open.picked} onOpen={onOpen} />
@@ -53,7 +66,7 @@ export const SkillSide = ({ project, open, onOpen }: Props) => {
           onOpen={onOpen}
         />
       )}
-      {(!open || (open.kind === 'skill' && !skill)) && (
+      {isNothing && (
         <div className='nothing'>
           <h2>No skill is open</h2>
           <p>Press one to read its files and choose the agents that use it.</p>

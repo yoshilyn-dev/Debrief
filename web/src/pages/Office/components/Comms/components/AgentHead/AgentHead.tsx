@@ -1,3 +1,4 @@
+import { BackBar } from '~/components/BackBar/BackBar';
 import { Mascot } from '~/components/Mascot/Mascot';
 import type { MascotName, Pose } from '~/constants/mascots';
 import { nameAgent } from '~shared/nameAgent';
@@ -20,6 +21,7 @@ export const AgentHead = ({
   onShowAll,
 }: Props) => (
   <header className='comms-head'>
+    <BackBar to='All comms' onBack={onShowAll} />
     <div className='portrait'>
       <Mascot name={mascot} pose={pose} scale={3} />
       <div>
@@ -30,9 +32,6 @@ export const AgentHead = ({
     <div className='buttons'>
       <button type='button' className='button line' onClick={onEdit}>
         Edit agent
-      </button>
-      <button type='button' className='button line' onClick={onShowAll}>
-        Show all
       </button>
     </div>
   </header>

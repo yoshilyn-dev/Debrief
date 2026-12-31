@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -37,7 +38,8 @@ const SOON = { interval: 20, timeout: 8000 };
 describe('createJobs', () => {
   const processes = createProcesses();
   const checkFolder = vi.fn(async () => {});
-  const jobs = createJobs({ checkFolder, processes });
+  const startVscode = vi.fn(async () => {});
+  const jobs = createJobs({ checkFolder, processes, startVscode });
   const run = (command: string, folder = '') =>
     jobs.start({ project, folder, command });
   const look = (id: string) => jobs.list().find((job) => job.id === id);
@@ -51,7 +53,10 @@ describe('createJobs', () => {
     return Number(say(id));
   };
 
-  afterEach(() => checkFolder.mockReset());
+  afterEach(() => {
+    checkFolder.mockReset();
+    startVscode.mockReset();
+  });
   afterAll(async () => {
     await processes.closeAll(0);
     rmSync(project, { recursive: true, force: true, maxRetries: 5 });
@@ -69,7 +74,10 @@ describe('createJobs', () => {
   it('leaves nothing when the app closes and the first program is gone', async () => {
     const own = createProcesses();
     const keep = vi.spyOn(own, 'keep');
-    const closing = createJobs({ checkFolder, processes: own });
+    const closing = createJobs({
+      ...{ checkFolder, startVscode },
+      processes: own,
+    });
     const command = 'node server.cjs';
     const { id } = await closing.start({ project, folder: '', command });
     const say = () => closing.read(id).lines.join('\n');
@@ -165,11 +173,37 @@ describe('createJobs', () => {
     expect(() => jobs.read(id)).toThrow('no longer');
   });
 
+  it('opens the folder you picked in VS Code', async () => {
+    await jobs.openInVscode({ project, folder: '' });
+    expect(startVscode).toHaveBeenLastCalledWith(project);
+    await jobs.openInVscode({ project, folder: 'inner' });
+    expect(startVscode).toHaveBeenLastCalledWith(join(project, 'inner'));
+    startVscode.mockRejectedValue(new Error('No VS Code.'));
+    const failing = jobs.openInVscode({ project, folder: '' });
+    await expect(failing).rejects.toThrow('No VS Code.');
+  });
+
+  it('reads the branch of the folder you picked', async () => {
+    mkdirSync(join(project, 'repo'));
+    execFileSync('git', ['init', '-q', '-b', 'trunk', join(project, 'repo')]);
+    expect(await jobs.readBranch({ project, folder: 'repo' })).toBe('trunk');
+    expect(await jobs.readBranch({ project, folder: 'inner' })).toBeNull();
+  });
+
   it('starts nothing outside the project, or in one you do not trust', async () => {
     const before = jobs.list().length;
     await expect(run('node say.cjs', '..')).rejects.toThrow('not in this');
     await expect(run('node say.cjs', 'gone')).rejects.toThrow('not in this');
+    for (const ask of [jobs.openInVscode, jobs.readBranch]) {
+      for (const folder of ['..', 'gone']) {
+        await expect(ask({ project, folder })).rejects.toThrow('not in this');
+      }
+    }
     checkFolder.mockRejectedValue(new Error('Trust it first.'));
+    for (const ask of [jobs.openInVscode, jobs.readBranch]) {
+      await expect(ask({ project, folder: '' })).rejects.toThrow('Trust it');
+    }
+    expect(startVscode).not.toHaveBeenCalled();
     await expect(run('node say.cjs')).rejects.toThrow('Trust it first.');
     await expect(jobs.listScripts(project)).rejects.toThrow('Trust it first.');
     expect(jobs.list()).toHaveLength(before);

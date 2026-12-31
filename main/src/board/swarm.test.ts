@@ -81,6 +81,7 @@ const start = async () => {
     const boards = createBoards({
       folder: join(root, 'boards'),
       claude: fake.claude,
+      findUsual: async () => null,
       asks: createAsks(),
       agents: createAgents(user),
       setup: { readFlow: async () => app.flow },
@@ -662,6 +663,7 @@ describe.concurrent('a swarm', { timeout: 60_000 }, () => {
       history: { readNew: async () => ({ messages: [] }) } as never,
       asks: createAsks(),
       checkFolder: async () => {},
+      findAgent: vi.fn(),
       emit: () => {},
     });
     const how = { model: 'haiku', effort: 'low', plan: false } as const;

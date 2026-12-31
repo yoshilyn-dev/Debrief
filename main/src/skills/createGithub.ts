@@ -5,6 +5,8 @@ import { type Files, hashBlob } from './blobs';
 import { mapSome } from './mapSome';
 import { type Repo, shaSchema, type Version } from './readVersion';
 
+import type { VisibilitySchema } from '~shared/contract';
+
 const API = 'https://api.github.com/repos';
 const RAW = 'https://raw.githubusercontent.com';
 const MOST_ANSWER = 40 * 1024 * 1024;
@@ -186,5 +188,26 @@ export const createGithub = (askWeb: ReturnType<typeof createAskWeb>) => {
     return new Map(read);
   };
 
-  return { readRepo, findBranch, checkCommit, readFile, readFiles };
+  /** Only for a repo that Git can read, as a 404 then means private. */
+  const readVisibility = async ({
+    owner,
+    repo,
+  }: Place): Promise<VisibilitySchema> => {
+    try {
+      const { status } = await askWeb(`${API}/${owner}/${repo}`, MOST_ANSWER);
+      if (status === 200) return 'public';
+      return status === 404 ? 'private' : 'unknown';
+    } catch {
+      return 'unknown';
+    }
+  };
+
+  return {
+    readVisibility,
+    readRepo,
+    findBranch,
+    checkCommit,
+    readFile,
+    readFiles,
+  };
 };

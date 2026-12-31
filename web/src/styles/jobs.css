@@ -141,22 +141,11 @@
   color: var(--ink);
 }
 .job-panel :where(.button:not(.line)):hover {
-  background: #fff;
+  background: #cfcfca;
 }
 .job-panel :where(.button:disabled, .button:disabled:hover) {
   background: #303030;
   color: var(--on-quiet);
-}
-.job-panel .vscode {
-  padding-inline: 12px;
-}
-.job-panel .vscode svg {
-  display: block;
-  width: 16px;
-  height: 1lh;
-}
-.job-panel .vscode:disabled svg {
-  opacity: 0.4;
 }
 .job-output {
   position: relative;
@@ -206,6 +195,31 @@
 .job-side > .field {
   margin-top: 0;
 }
+.job-folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.job-folder > b {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.job-side .vscode {
+  padding: 7px 12px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.job-side .vscode svg {
+  display: block;
+  width: 16px;
+  height: 1lh;
+}
 .job-side h3 {
   margin: 0 0 6px;
   color: var(--ink);
@@ -220,6 +234,11 @@
 }
 .prompt small {
   color: var(--quiet);
+}
+.job-side .across > small {
+  justify-self: end;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 .own-command {
   display: flex;

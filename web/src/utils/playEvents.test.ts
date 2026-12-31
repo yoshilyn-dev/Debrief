@@ -7,6 +7,7 @@ import type { OfficeEvent, RequestResult } from '~shared/contract';
 const read: RequestResult['readChat'] = {
   chat: {
     id: 'a',
+    maker: 'claude',
     project: 'D:\\office',
     title: 'Hello',
     items: [],

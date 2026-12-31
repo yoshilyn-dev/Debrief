@@ -25,6 +25,7 @@ import { createClaude } from './claude/createClaude';
 import { readTrusted } from './claude/readTrusted';
 import { createCopies } from './copies/createCopies';
 import { createAnswer } from './createAnswer';
+import { createMakers } from './createMakers';
 import { createNotices } from './createNotices';
 import { createProcesses } from './createProcesses';
 import { createTheme } from './createTheme';
@@ -34,6 +35,7 @@ import { handleRequests } from './handleRequests';
 import { createJobs } from './jobs/createJobs';
 import { createTerminals } from './jobs/createTerminals';
 import { startVscode } from './jobs/startVscode';
+import { createOldSetups } from './oldSetups/createOldSetups';
 import { createChanges } from './projects/createChanges';
 import { createProjects } from './projects/createProjects';
 import { createDevices } from './remote/createDevices';
@@ -43,6 +45,7 @@ import { createRemote } from './remote/createRemote';
 import { createTailscale } from './remote/createTailscale';
 import { createRemoteAnswer } from './remote/remoteRequests';
 import { createRules } from './rules/createRules';
+import { createSetupRepos } from './setupRepos/createSetupRepos';
 import { createAskWeb } from './skills/askWeb';
 import { createGithub } from './skills/createGithub';
 import { createOnline } from './skills/createOnline';
@@ -104,8 +107,8 @@ const allowMicrophoneOnly = () => {
 };
 
 const TRAY_TEXT = {
-  asking: 'Claude needs your answer',
-  working: 'Claude is working',
+  asking: 'An agent needs your answer',
+  working: 'An agent is working',
   background: 'Something is still running',
   quiet: 'Everything is done',
 };
@@ -182,12 +185,18 @@ const start = async () => {
     join(app.getPath('userData'), 'devices.json')
   );
   const push = await createPush(join(app.getPath('userData'), 'push.json'));
+  const oldSetups = createOldSetups(app.getPath('userData'));
+  await oldSetups.recover();
   const window = openWindow(theme.findBackground());
   theme.follow(window);
   allowZoomOnly(window);
   const processes = createProcesses();
-  const claude = createClaude(processes.add);
-  const history = createHistory();
+  const claude = await createMakers({
+    claude: createClaude(processes.add),
+    processes,
+    file: join(app.getPath('userData'), 'antigravity.json'),
+  });
+  const history = createHistory(claude);
   const projects = createProjects({
     file: join(app.getPath('userData'), 'projects.json'),
     listChats: history.list,
@@ -222,13 +231,28 @@ const start = async () => {
   });
   const askWeb = createAskWeb(fetch);
   const github = createGithub(askWeb);
+  const setupRepos = createSetupRepos({
+    folder: app.getPath('userData'),
+    github,
+    agents,
+    oldSetups,
+  });
   const online = createOnline({ askWeb, github, skills, records });
   const sources = createSources({ github, online, skills, records });
   const chats = createChats({
     claude,
     history,
     asks,
-    checkFolder: projects.check,
+    // It runs whenever a chat opens, so before it changes a file.
+    checkFolder: async (path) => {
+      await projects.check(path);
+      await oldSetups.keepDaily(path);
+    },
+    findAgent: async (project, name) => {
+      const agent = await agents.find(project, name);
+      const written = await skills.write(project, project, agent.skills);
+      return { agent, skills: written };
+    },
     emit: (event) => {
       if (!window.isDestroyed()) window.webContents.send('event', event);
     },
@@ -236,6 +260,7 @@ const start = async () => {
   const boards = createBoards({
     folder: join(app.getPath('userData'), 'boards'),
     claude,
+    findUsual: claude.findUsual,
     asks,
     agents,
     setup,
@@ -250,12 +275,12 @@ const start = async () => {
       notices.tell(board.project, now, before);
     },
   });
-  const jobs = createJobs({ checkFolder: projects.check, processes });
-  const terminals = createTerminals({
+  const jobs = createJobs({
     checkFolder: projects.check,
     processes,
     startVscode,
   });
+  const terminals = createTerminals({ checkFolder: projects.check, processes });
   const findMood = () => {
     const all = [chats, boards, jobs, terminals];
     const moods = all.map((each) => each.findMood());
@@ -291,6 +316,8 @@ const start = async () => {
     agents,
     archive,
     setup,
+    oldSetups,
+    setupRepos,
     skills,
     rules,
     online,

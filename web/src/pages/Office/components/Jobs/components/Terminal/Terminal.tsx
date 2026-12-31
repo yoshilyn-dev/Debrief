@@ -3,11 +3,9 @@ import { useRef } from 'react';
 import { Output } from '../Output/Output';
 
 import { Prompt } from './components/Prompt/Prompt';
-import { VscodeLogo } from './components/VscodeLogo/VscodeLogo';
 
 import { Problem } from '~/components/Problem/Problem';
 import {
-  useOpenInVscode,
   useRestartTerminal,
   useRunInTerminal,
   useStopTerminal,
@@ -38,21 +36,19 @@ export const Terminal = ({
   });
   const stop = useStopTerminal(project);
   const restart = useRestartTerminal(project);
-  const vscode = useOpenInVscode(project);
   const field = useRef<HTMLInputElement>(null);
   const isOpen = data?.isOpen ?? false;
   const isBusy = data?.isBusy ?? false;
   const keepSteady = useSteadyClicks(String(isOpen));
   const isPending = run.isPending || stop.isPending || restart.isPending;
   const isEnding = stop.isPending || restart.isPending;
-  const failed = run.error ?? stop.error ?? restart.error ?? vscode.error;
+  const failed = run.error ?? stop.error ?? restart.error;
   const place = joinFolder(project, data?.folder ?? '');
 
   const forgetErrors = () => {
     run.reset();
     stop.reset();
     restart.reset();
-    vscode.reset();
   };
   const send = () => {
     const command = text.trim();
@@ -64,11 +60,6 @@ export const Terminal = ({
     if (isEnding) return;
     forgetErrors();
     how.mutate(undefined, { onSettled: () => field.current?.focus() });
-  };
-  const openInVscode = () => {
-    if (isEnding || vscode.isPending) return;
-    forgetErrors();
-    vscode.mutate();
   };
   const state = isOpen ? 'Ready' : 'Closed';
 
@@ -97,16 +88,6 @@ export const Terminal = ({
           onClick={() => end(restart)}
         >
           Restart
-        </button>
-        <button
-          type='button'
-          className='button line vscode'
-          aria-label='Open in VS Code'
-          title='Open in VS Code'
-          disabled={isEnding}
-          onClick={openInVscode}
-        >
-          <VscodeLogo />
         </button>
       </header>
       {failed && <Problem text='That did not work.' error={failed} />}

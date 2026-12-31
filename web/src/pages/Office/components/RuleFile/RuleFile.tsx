@@ -4,6 +4,7 @@ import { FileFoot } from '../FileFoot/FileFoot';
 import { Sections } from '../Sections/Sections';
 import { WholeFile } from '../WholeFile/WholeFile';
 
+import { BackBar } from '~/components/BackBar/BackBar';
 import { Problem } from '~/components/Problem/Problem';
 import { Tabs } from '~/components/Tabs/Tabs';
 import { FILE_VIEWS, type FileView } from '~/constants/setupTabs';
@@ -43,14 +44,7 @@ export const RuleFile = ({ project, path, back, note, onBack }: Props) => {
   return (
     <>
       <header className='agent-head rule-head'>
-        <button
-          ref={way}
-          type='button'
-          className='button line'
-          onClick={onBack}
-        >
-          {`← ${back}`}
-        </button>
+        <BackBar ref={way} to={back} onBack={onBack} />
         <h2>{nameRule(path)}</h2>
         {rule && !isGone && (
           <Tabs

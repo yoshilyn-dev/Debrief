@@ -8,13 +8,16 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 
 import { findAgentEffort } from '../agents/findAgentEffort';
+import { toDefinition } from '../agents/toDefinition';
 import { CLAUDE_FOLDER } from '../claude/claudeFolder';
-import type { createClaude, Link } from '../claude/createClaude';
+import type { Link } from '../claude/createClaude';
+import type { createMakers } from '../createMakers';
 
 import type { createAsks } from './createAsks';
 import type { createHistory } from './createHistory';
 import { describeMissed } from './describeMissed';
 import { describeTrial } from './describeTrial';
+import { makeTitle } from './makeTitle';
 import { readMessage } from './readMessage';
 import { readMessages } from './readMessages';
 import { readMissed } from './readMissed';
@@ -30,6 +33,7 @@ import {
   type RequestPayload,
   type RequestResult,
 } from '~shared/contract';
+import { findMaker, nameMaker } from '~shared/makers';
 
 type EventBody = OfficeEvent extends infer E
   ? E extends OfficeEvent
@@ -60,11 +64,19 @@ type Chat = {
   trial?: ReturnType<typeof describeTrial> & { opened?: Link; isOver: boolean };
 };
 
+/** `missed` are the names of those it could not read. */
+type Skills = { text: string; missed: string[] };
+
 type Props = {
-  claude: ReturnType<typeof createClaude>;
+  claude: Pick<Awaited<ReturnType<typeof createMakers>>, 'open' | 'findTalk'>;
   history: ReturnType<typeof createHistory>;
   asks: ReturnType<typeof createAsks>;
   checkFolder: (path: string) => Promise<void>;
+  /** Only Claude Code reads the file of an agent itself. */
+  findAgent: (
+    project: string,
+    name: string
+  ) => Promise<{ agent: AgentSchema; skills: Skills }>;
   emit: (event: OfficeEvent) => void;
 };
 
@@ -73,14 +85,12 @@ type Words = Pick<Message, 'text' | 'images'>;
 type Trial = {
   project: string;
   agent: AgentSchema;
-  /** `missed` are the names of those it could not read. */
-  skills: { text: string; missed: string[] };
+  skills: Skills;
   text: string;
 };
 
 /** Claude Code uses a few hundred MB per open chat, so quiet ones close. */
 const REST_AFTER = 10 * 60_000;
-const LONGEST_TITLE = 70;
 /** Claude Code runs these itself, so Claude would not read what is with it. */
 const COMMAND = /^\/[\w:-]+(\s|$)/;
 const TRIAL_OVER = 'This test chat has ended. Start a new one.';
@@ -103,16 +113,17 @@ const createChat = (state: ChatState, searched = 0): Chat => ({
 
 const isWorking = ({ state, jobs }: Chat) => state.busy || jobs.length > 0;
 
-const makeTitle = (text: string) => {
-  const line = text.replace(/\s+/g, ' ').trim() || 'New chat';
-  if (line.length <= LONGEST_TITLE) return line;
-  return `${line.slice(0, LONGEST_TITLE).trim()}…`;
-};
-
 const checkWords = (text: string) => {
   if (!COMMAND.test(text)) return;
   throw new Error(
     'Commands do not work in a test chat. Write it in your own words.'
+  );
+};
+
+const checkMaker = ({ state: { maker } }: Chat, model: string) => {
+  if (findMaker(model) === maker) return;
+  throw new Error(
+    `This chat stays with ${nameMaker(maker)}. Start a new chat to change that.`
   );
 };
 
@@ -123,7 +134,7 @@ const refuseTrial = (chat: Chat) => {
 };
 
 export const createChats = (props: Props) => {
-  const { claude, history, asks, checkFolder, emit } = props;
+  const { claude, history, asks, checkFolder, findAgent, emit } = props;
   const chats = new Map<string, Chat>();
   const loads = new Map<string, Promise<Chat>>();
   let seq = 0;
@@ -175,7 +186,10 @@ export const createChats = (props: Props) => {
     const known = chats.get(chatId);
     if (!known) {
       const end = await history.findEnd(chatId);
-      return createChat(await history.read(chatId), end);
+      const chat = createChat(await history.read(chatId), end);
+      // Claude Code remembers the agent of a chat itself.
+      if (chat.state.maker === 'claude') return chat;
+      return { ...chat, agent: (await claude.findTalk(chatId))?.agent };
     }
     if (!known.trial) await catchUp(known);
     return known;
@@ -206,13 +220,15 @@ export const createChats = (props: Props) => {
 
   const settleRetry = (chat: Chat) => {
     if (!chat.retryNote) return;
-    const text = 'Claude did not answer at first, so it was asked again.';
+    const who = nameMaker(chat.state.maker);
+    const text = `${who} did not answer at first, so it was asked again.`;
     const data = { id: chat.retryNote, kind: 'note', text } as const;
     chat.retryNote = undefined;
     tell(chat, { kind: 'item', data });
   };
 
   const handle = (chat: Chat, link: Link, message: SDKMessage) => {
+    const who = nameMaker(chat.state.maker);
     if (['stream_event', 'assistant', 'result'].includes(message.type)) {
       settleRetry(chat);
     }
@@ -237,7 +253,7 @@ export const createChats = (props: Props) => {
       if (!chat.jobs.length) restLater(chat, link);
     } else if (message.type === 'system' && message.subtype === 'api_retry') {
       const wait = Math.ceil(message.retry_delay_ms / 1000);
-      const text = `Claude did not answer. Trying again in ${wait} s.`;
+      const text = `${who} did not answer. Trying again in ${wait} s.`;
       chat.retryNote ??= message.uuid;
       const data = { id: chat.retryNote, kind: 'note', text } as const;
       tell(chat, { kind: 'item', data });
@@ -256,8 +272,7 @@ export const createChats = (props: Props) => {
       if (plan !== chat.state.plan)
         tell(chat, { kind: 'plan', data: { plan } });
     } else if (message.type === 'conversation_reset') {
-      const text =
-        'Claude starts fresh here, and no longer sees what is above.';
+      const text = `${who} starts fresh here, and no longer sees what is above.`;
       tell(chat, {
         kind: 'item',
         data: { id: message.uuid, kind: 'note', text },
@@ -275,7 +290,7 @@ export const createChats = (props: Props) => {
     } else if (message.type === 'result') {
       const failed = message.subtype !== 'success' && !chat.stopping;
       const problem = failed
-        ? message.errors.join('\n') || 'Claude ran into a problem.'
+        ? message.errors.join('\n') || `${who} ran into a problem.`
         : undefined;
       tell(chat, { kind: 'ended', data: { stopped: chat.stopping, problem } });
       chat.stopping = false;
@@ -290,6 +305,7 @@ export const createChats = (props: Props) => {
   };
 
   const follow = async (chat: Chat, link: Link) => {
+    const who = nameMaker(chat.state.maker);
     let problem: string | undefined;
     try {
       for await (const message of link.query) handle(chat, link, message);
@@ -310,10 +326,10 @@ export const createChats = (props: Props) => {
       return;
     }
     if (chat.trial) {
-      const why = problem ?? 'Claude closed.';
+      const why = problem ?? `${who} closed.`;
       problem = `${why}\nStart a new test chat to go on.`;
     }
-    problem ??= 'Claude closed. Send a message to go on.';
+    problem ??= `${who} closed. Send a message to go on.`;
     tell(chat, { kind: 'closed', data: { problem } });
   };
 
@@ -325,6 +341,19 @@ export const createChats = (props: Props) => {
     if (items.length) tell(chat, { kind: 'elsewhere', data: { items } });
     chat.missed = new Set(untold.items.map(({ id }) => id));
     if (untold.last) chat.missedUntil = untold.last;
+  };
+
+  const noteMissed = (chat: Chat, { missed }: Skills) => {
+    if (!missed.length) return;
+    const text = `This agent works without a skill, as it can’t be read: ${missed.join(', ')}.`;
+    const data = { id: randomUUID(), kind: 'note', text } as const;
+    tell(chat, { kind: 'item', data });
+  };
+
+  const defineAgent = async (chat: Chat, name: string) => {
+    const { agent, skills } = await findAgent(chat.state.project, name);
+    if (!chat.saved) noteMissed(chat, skills);
+    return { agents: { [name]: toDefinition(agent, skills.text, []) } };
   };
 
   const connect = async (chat: Chat, plan: boolean): Promise<Link> => {
@@ -347,6 +376,10 @@ export const createChats = (props: Props) => {
         join(state.project, '.claude'),
         CLAUDE_FOLDER,
       ]));
+    const defined =
+      agent &&
+      state.maker === 'antigravity' &&
+      (await defineAgent(chat, agent));
     const askYou = asks.listen({
       project: state.project,
       mayEdit: () => !trial && !chat.state.plan,
@@ -367,7 +400,9 @@ export const createChats = (props: Props) => {
       cwd: state.project,
       ...(chat.saved ? { resume: sessionId } : { sessionId }),
       ...(trial?.options ?? {
-        ...(agent ? { agent } : { model: how?.model }),
+        ...(agent && { agent }),
+        ...defined,
+        model: how?.model,
         effort: own || how?.effort,
       }),
       permissionMode: toMode(plan),
@@ -426,7 +461,8 @@ export const createChats = (props: Props) => {
       if (chat.link === opening) chat.link = undefined;
       throw error;
     }
-    throw new Error('Claude closed before your message got there. Try again.');
+    const who = nameMaker(chat.state.maker);
+    throw new Error(`${who} closed before your message got there. Try again.`);
   };
 
   const reachInformed = async (chat: Chat, how: HowSchema, plan: boolean) => {
@@ -477,6 +513,10 @@ export const createChats = (props: Props) => {
   ) => {
     if (!words.text.trim() && !words.images.length)
       throw new Error('Write something first.');
+    const { maker } = chat.state;
+    if (maker === 'antigravity' && words.text.trimStart().startsWith('/')) {
+      throw new Error('Commands only work with Claude.');
+    }
     chat.sending += 1;
     const sent = chat.sent.then(() => deliver(chat, words, findLink));
     chat.sent = sent.catch(() => undefined);
@@ -504,6 +544,7 @@ export const createChats = (props: Props) => {
     const chat: Chat = {
       ...createChat({
         id,
+        maker: findMaker(message.model),
         project,
         title: makeTitle(message.text),
         items: [],
@@ -540,6 +581,7 @@ export const createChats = (props: Props) => {
     const chat: Chat = {
       ...createChat({
         id,
+        maker: findMaker(agent.model),
         project,
         title: makeTitle(text),
         items: [],
@@ -553,11 +595,7 @@ export const createChats = (props: Props) => {
       trial: { ...describeTrial(agent, skills.text), isOver: false },
     };
     chats.set(id, chat);
-    if (skills.missed.length) {
-      const note = `This agent works without a skill, as it can’t be read: ${skills.missed.join(', ')}.`;
-      const data = { id: randomUUID(), kind: 'note', text: note } as const;
-      tell(chat, { kind: 'item', data });
-    }
+    noteMissed(chat, skills);
     chat.link = connect(chat, false);
     try {
       await say(chat, { text, images: [] }, () => reachTrial(chat));
@@ -625,18 +663,24 @@ export const createChats = (props: Props) => {
       clearTimeout(chat.rest);
       endTrial(chat);
       // Told that the app is gone, Claude would work on without it for a while.
-      if (chat.trial || isWorking(chat)) continue;
+      const isClaude = chat.state.maker === 'claude';
+      if (chat.trial || (isClaude && isWorking(chat))) continue;
       chat.link?.then((link) => link.close()).catch(() => undefined);
     }
   };
 
   return {
     start,
-    send: async ({ chatId, ...message }: RequestPayload<'sendMessage'>) =>
-      sayWith(refuseTrial(await find(chatId)), message),
+    send: async ({ chatId, ...message }: RequestPayload<'sendMessage'>) => {
+      const chat = refuseTrial(await find(chatId));
+      checkMaker(chat, message.model);
+      await sayWith(chat, message);
+    },
     setHow: async (chatId: string, how: HowSchema) => {
       const chat = chats.get(chatId);
-      if (chat) await setHow(refuseTrial(chat), how);
+      if (!chat) return;
+      checkMaker(refuseTrial(chat), how.model);
+      await setHow(chat, how);
     },
     setPlan: async (chatId: string, plan: boolean) => {
       const chat = chats.get(chatId);

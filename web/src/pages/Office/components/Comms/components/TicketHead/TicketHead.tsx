@@ -6,6 +6,7 @@ import { Brief } from '../Brief/Brief';
 import { ThrowAway } from '../ThrowAway/ThrowAway';
 import { Words } from '../Words/Words';
 
+import { BackBar } from '~/components/BackBar/BackBar';
 import { Problem } from '~/components/Problem/Problem';
 import { SWARM_NEEDS_GIT } from '~/constants/swarm';
 import { useStartSwarm, useTicketAction } from '~/hooks/queries/boardQueries';
@@ -67,6 +68,7 @@ export const TicketHead = ({
 
   return (
     <header className='comms-head'>
+      <BackBar to='All comms' onBack={onShowAll} />
       <div className='comms-title'>
         <h2>{`Ticket ${id}`}</h2>
         {state === 'working' && (
@@ -79,9 +81,6 @@ export const TicketHead = ({
             Stop
           </button>
         )}
-        <button type='button' className='button line' onClick={onShowAll}>
-          Show all
-        </button>
       </div>
       {error && <Problem text='It could not be stopped.' error={error} />}
       <h3>{title}</h3>

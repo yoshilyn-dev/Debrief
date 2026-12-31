@@ -155,8 +155,8 @@
   background: var(--on);
   color: var(--ink);
 }
-.sign-in .button:hover {
-  background: #fff;
+.sign-in .button:hover:where(:not(:disabled)) {
+  background: #cfcfca;
 }
 .sign-in .problem {
   color: inherit;

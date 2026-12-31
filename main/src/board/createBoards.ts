@@ -5,8 +5,8 @@ import { basename, join, resolve } from 'node:path';
 
 import type { createAgents } from '../agents/createAgents';
 import type { createAsks } from '../chats/createAsks';
-import type { createClaude } from '../claude/createClaude';
 import type { createCopies } from '../copies/createCopies';
+import type { createMakers } from '../createMakers';
 import { createStore } from '../createStore';
 import type { createSkills } from '../skills/createSkills';
 
@@ -64,6 +64,7 @@ import type {
 } from '~shared/board';
 import type { RequestPayload } from '~shared/contract';
 import { isResting } from '~shared/isResting';
+import { findMaker, type Maker } from '~shared/makers';
 import { nameAgent } from '~shared/nameAgent';
 import { usesFolder } from '~shared/routes/listBlockers';
 import { listUsable } from '~shared/routes/listUsable';
@@ -78,6 +79,8 @@ type Run = {
   agent: string;
   act: string;
   tokens: number;
+  /** Known once it is about to start. */
+  maker?: Maker;
   live?: ReturnType<typeof startRun>;
   /** `again`: what it looks at has changed. */
   ended?: 'stop' | 'pause' | 'drop' | 'limit' | 'again';
@@ -94,6 +97,7 @@ type Board = {
   mails: Map<number, number>;
   saving: Promise<void>;
   held: Map<number, string>;
+  isGoingBack: boolean;
   pastUntil: number;
   shows?: NodeJS.Timeout;
   shown: WholeBoard | null;
@@ -101,13 +105,16 @@ type Board = {
 
 type Props = {
   folder: string;
-  claude: Pick<ReturnType<typeof createClaude>, 'open' | 'usage'>;
+  claude: Pick<Awaited<ReturnType<typeof createMakers>>, 'open' | 'usage'>;
+  /** The default model from Setup. Null leaves it to Claude Code. */
+  findUsual: () => Promise<string | null>;
   asks: ReturnType<typeof createAsks>;
   agents: Pick<ReturnType<typeof createAgents>, 'list'>;
   setup: Pick<ReturnType<typeof createSetup>, 'readFlow'>;
   skills: Pick<ReturnType<typeof createSkills>, 'write'>;
   copies: ReturnType<typeof createCopies>;
-  findChatEnd: (chatId: string) => Promise<number>;
+  /** Without a maker it looks at both. */
+  findChatEnd: (chatId: string, maker?: Maker) => Promise<number>;
   checkFolder: (path: string) => Promise<void>;
   /** The window gets the page. News can be about any ticket. */
   emit: (
@@ -130,6 +137,10 @@ const LIMITED = { state: 'yours', need: 'limit', next: null } as const;
 const MERGING = 'This is being merged right now.';
 const LEAVING = 'This is being thrown away right now.';
 const SWARMING = 'This is becoming a swarm right now.';
+const GOING_BACK =
+  'The setup of this project is being replaced right now. Try again in a moment.';
+const WORKED_ON =
+  'A ticket in this project is being worked on. Try again once it is done.';
 const RULES = ['CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md'];
 
 const toFile = (project: string) => {
@@ -232,6 +243,7 @@ export const createBoards = (props: Props) => {
     why: string,
     work: () => Promise<T>
   ) => {
+    if (board.isGoingBack) throw new Error(GOING_BACK);
     const held = requests.map((request) => board.held.get(request));
     const other = held.find((each) => each);
     if (other) throw new Error(other);
@@ -245,6 +257,7 @@ export const createBoards = (props: Props) => {
 
   const openFree = async (project: string, id: number) => {
     const board = await open(project);
+    if (board.isGoingBack) throw new Error(GOING_BACK);
     const why = board.held.get(find(board, id).request);
     if (why) throw new Error(why);
     return board;
@@ -282,6 +295,7 @@ export const createBoards = (props: Props) => {
       mails: new Map(),
       saving: Promise.resolve(),
       held: new Map(),
+      isGoingBack: false,
       pastUntil: 0,
       shown: null,
     };
@@ -332,6 +346,7 @@ export const createBoards = (props: Props) => {
     [...ready].reduce((sum, { runs }) => sum + runs.size, 0);
 
   const startWaiting = (board: Board) => {
+    if (board.isGoingBack) return;
     const { flow, saved, copies: isCopy } = board;
     const picks = callPicks(flow, saved, (request) => board.held.has(request));
     const moved = moveOn(flow, picks, isCopy);
@@ -447,11 +462,20 @@ export const createBoards = (props: Props) => {
       ? await copies.open(project, run.request, flow.bring)
       : { folder: project, root: project, copy: project };
 
-    const old = ticket.runs.find(
+    const wanted = ticket.model ?? agent.model;
+    const usual = wanted === 'inherit' ? await props.findUsual() : null;
+    const model = usual ?? wanted;
+    const maker = findMaker(model);
+    run.maker = maker;
+    // An earlier one can be from before it changed between the makers.
+    const old = ticket.runs.findLast(
       (each) => each.agent === run.agent && each.step === step
     );
-    const isResumed = !!old && (await props.findChatEnd(old.chatId)) > 0;
+    const isResumed = !!old && (await props.findChatEnd(old.chatId, maker)) > 0;
     const chatId = isResumed ? old.chatId : randomUUID();
+    // Then you can still read it, and it is known as a chat of a ticket.
+    const isKept =
+      !!old && !isResumed && (await props.findChatEnd(old.chatId)) > 0;
     const route = findRoute(flow, ticket.route);
     const routes = ticket.route && route ? [route] : listUsable(flow);
     const names = routes.flatMap(({ blocks }) => blocks.map((b) => b.agent));
@@ -472,7 +496,7 @@ export const createBoards = (props: Props) => {
     return {
       agent: {
         ...agent,
-        model: ticket.model ?? agent.model,
+        model,
         effort: ticket.effort ?? agent.effort,
       },
       skills: skills.text,
@@ -482,6 +506,7 @@ export const createBoards = (props: Props) => {
       ways,
       place: { ...place, mayCommit },
       chatId,
+      replaced: isKept ? undefined : old?.chatId,
       isResumed,
       rules: await readRules(project),
       write: (now: SavedTicket) => {
@@ -585,7 +610,9 @@ export const createBoards = (props: Props) => {
       return takeOver(board, run, outcome.result, isUnchanged);
     }
     if (run.ended === 'pause') return edit(board, ticket, { state: 'waiting' });
-    if (outcome.kind === 'failed' && findLimit(board)?.state === 'full') {
+    // The limit is Claude's, so it is no reason why Antigravity failed.
+    const mayBeLimit = outcome.kind === 'failed' && run.maker !== 'antigravity';
+    if (mayBeLimit && findLimit(board)?.state === 'full') {
       return edit(board, ticket, { state: 'waiting' });
     }
     if (run.ended === 'stop') return edit(board, ticket, STOPPED);
@@ -605,7 +632,7 @@ export const createBoards = (props: Props) => {
   const work = async (board: Board, run: Run) => {
     const { ticket, agent } = run;
     try {
-      const { write, lost, ...plan } = await prepare(board, run);
+      const { write, lost, replaced, ...plan } = await prepare(board, run);
       const { chatId, step, job } = plan;
       const asked = find(board, ticket);
       const isNew = asked.cut !== step;
@@ -615,9 +642,7 @@ export const createBoards = (props: Props) => {
       // Nothing may wait between this and the start, or a stop gets lost.
       if (run.ended || closing) return settle(board, run, { kind: 'stopped' });
       const now = find(board, ticket);
-      const others = now.runs.filter(
-        (each) => each.agent !== agent || each.step !== step
-      );
+      const others = now.runs.filter((each) => each.chatId !== replaced);
       const runs = [...others, { agent, step, chatId }];
       const runCount = now.runCount + (isNew ? 1 : 0);
       const hasActed = !isNew && now.hasActed;
@@ -917,6 +942,23 @@ export const createBoards = (props: Props) => {
     startWaiting(board);
   };
 
+  /** Changes the setup while no agent and no merge can start. */
+  const rest = async <T>(project: string, work: () => Promise<T>) => {
+    const board = await open(project);
+    if (board.isGoingBack) throw new Error(GOING_BACK);
+    if (board.runs.size || board.held.size) throw new Error(WORKED_ON);
+    board.isGoingBack = true;
+    try {
+      return await work();
+    } finally {
+      // Before anything may start, as the workflow can be another one now.
+      await refresh(board).catch(console.error);
+      board.isGoingBack = false;
+      show(board);
+      startWaiting(board);
+    }
+  };
+
   const list = async (): Promise<BoardMoodSchema[]> => {
     await openAll();
     return [...ready].map(({ saved, runs, asks: waiting }) => ({
@@ -977,6 +1019,7 @@ export const createBoards = (props: Props) => {
     discard,
     pause,
     goPast,
+    rest,
     /** The project whose agent asks this. */
     findAsking: (askId: string) =>
       [...ready].find((board) => board.asks.some(({ ask }) => ask.id === askId))

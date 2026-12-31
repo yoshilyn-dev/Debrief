@@ -7,6 +7,7 @@ import {
   type Query,
   query,
   resolveSettings,
+  type SDKMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 
 import { cleanEnv } from './cleanEnv';
@@ -25,7 +26,19 @@ import {
 const SIGN_IN_PATIENCE = 5 * 60_000;
 
 type Track = <T extends ChildProcess>(child: T) => T;
-export type Link = ReturnType<ReturnType<typeof createClaude>['open']>;
+/** What an open chat or run needs, whoever made the model. */
+export type Link = {
+  query: AsyncIterable<SDKMessage> &
+    Pick<
+      Query,
+      'interrupt' | 'setModel' | 'applyFlagSettings' | 'setPermissionMode'
+    >;
+  push: ReturnType<typeof createInput>['push'];
+  lastWords: () => string;
+  /** API keys are never used, so without a plan nothing may start. */
+  checkPlan: () => Promise<void>;
+  close: () => void;
+};
 
 const readPlan = async (q: Query) => {
   const { subscriptionType, apiProvider } = await q.accountInfo();
@@ -43,7 +56,7 @@ export const createClaude = (track: Track) => {
     settingsDelivery: 'initialize',
   };
 
-  const open = (options: Options) => {
+  const openQuery = (options: Options) => {
     const input = createInput();
     const program = createProgram(track);
     const running = query({
@@ -59,7 +72,6 @@ export const createClaude = (track: Track) => {
       query: running,
       push: input.push,
       lastWords: program.lastWords,
-      /** API keys are never used, so without a plan nothing may start. */
       checkPlan: async () => {
         if (await readPlan(running)) return;
         throw new Error('Sign in with your Claude plan first.');
@@ -75,7 +87,7 @@ export const createClaude = (track: Track) => {
     question: (q: Query) => Promise<T>,
     cwd = homedir()
   ): Promise<T> => {
-    const link = open({ cwd });
+    const link = openQuery({ cwd });
     try {
       return await question(link.query);
     } finally {
@@ -116,6 +128,7 @@ export const createClaude = (track: Track) => {
         name: model.displayName,
         about: model.description,
         efforts: model.supportedEffortLevels ?? [],
+        maker: 'claude' as const,
       }));
     const usual = settings?.effective.model ?? '';
     const start = list.find(({ id }) => usual.includes(id))?.id ?? 'sonnet';
@@ -147,6 +160,8 @@ export const createClaude = (track: Track) => {
     const all = await ask((q) => q.mcpServerStatus(), cwd);
     return pickServers(all);
   };
+
+  const open = (options: Options): Link => openQuery(options);
 
   return { open, account, signIn, models, usage, commands, servers };
 };

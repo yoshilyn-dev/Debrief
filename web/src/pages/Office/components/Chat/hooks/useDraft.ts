@@ -24,6 +24,14 @@ const save = () => {
 
 type Change = Partial<Draft> | ((now: Draft) => Partial<Draft>);
 
+/** Also for a chat that is not on the screen yet. */
+export const changeDraft = (key: string, next: Change) => {
+  const now = drafts.get(key) ?? EMPTY_DRAFT;
+  const changes = typeof next === 'function' ? next(now) : next;
+  drafts.set(key, { ...now, ...changes });
+  save();
+};
+
 export const useDraft = (key: string) => {
   const [, redraw] = useReducer((count: number) => count + 1, 0);
   const previous = useRef(key);
@@ -51,10 +59,7 @@ export const useDraft = (key: string) => {
 
   const change = useCallback(
     (next: Change) => {
-      const now = drafts.get(key) ?? EMPTY_DRAFT;
-      const changes = typeof next === 'function' ? next(now) : next;
-      drafts.set(key, { ...now, ...changes });
-      save();
+      changeDraft(key, next);
       redraw();
     },
     [key]

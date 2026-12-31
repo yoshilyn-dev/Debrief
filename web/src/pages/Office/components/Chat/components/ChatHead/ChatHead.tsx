@@ -1,3 +1,4 @@
+import { BackBar } from '~/components/BackBar/BackBar';
 import { EFFORT_TEXT } from '~/constants/efforts';
 import { nameModel } from '~/utils/nameModel';
 import type { RunningWith } from '~shared/contract';
@@ -7,9 +8,10 @@ type Props = {
   projectName: string;
   running: RunningWith | null;
   onProject: () => void;
+  /** Where the way back goes. */
+  back: string;
+  onBack: () => void;
   onNewChat?: () => void;
-  onBack?: () => void;
-  onList?: () => void;
 };
 
 export const ChatHead = ({
@@ -17,35 +19,17 @@ export const ChatHead = ({
   projectName,
   running,
   onProject,
-  onNewChat,
+  back,
   onBack,
-  onList,
+  onNewChat,
 }: Props) => (
   <header className='chat-head'>
-    {onList && (
-      <button
-        type='button'
-        className='round'
-        aria-label='Back to your chats'
-        title='Back to your chats'
-        onClick={onList}
-      >
-        <svg viewBox='0 0 20 20' aria-hidden='true'>
-          <path d='M12.5 5l-5 5 5 5' />
-        </svg>
-      </button>
-    )}
+    <BackBar to={back} onBack={onBack} />
     <h2 title={title}>{title}</h2>
-    {onBack ? (
-      <button type='button' className='button line' onClick={onBack}>
-        Back to comms
+    {onNewChat && (
+      <button type='button' className='button line' onClick={onNewChat}>
+        New chat
       </button>
-    ) : (
-      onNewChat && (
-        <button type='button' className='button line' onClick={onNewChat}>
-          New chat
-        </button>
-      )
     )}
     <p>
       <button type='button' className='link' onClick={onProject}>

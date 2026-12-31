@@ -10,6 +10,7 @@ type Props = {
   /** Your changes would be lost. Without them, it is done at once. */
   isRisky: boolean;
   question: string;
+  yes?: string;
   isPending: boolean;
   onDo: () => void;
   /** The other choices. */
@@ -21,6 +22,7 @@ export const AskFirst = ({
   isQuiet,
   isRisky,
   question,
+  yes = 'Yes, replace it',
   isPending,
   onDo,
   children,
@@ -51,7 +53,7 @@ export const AskFirst = ({
               Not now
             </button>
             <button type='button' className='button' onClick={onDo}>
-              Yes, replace it
+              {yes}
             </button>
           </>
         ) : (

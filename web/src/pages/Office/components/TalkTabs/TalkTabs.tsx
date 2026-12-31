@@ -21,7 +21,7 @@ export const TalkTabs = ({ talk, isAsking, onTalk }: Props) => (
       >
         {name}
         {id === 'chats' && isAsking && (
-          <i className='asks' role='img' aria-label='Claude is waiting' />
+          <i className='asks' role='img' aria-label='A chat is waiting' />
         )}
       </button>
     ))}

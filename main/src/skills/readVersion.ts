@@ -34,7 +34,7 @@ const LINK = '120000';
 const NORMAL = ['100644', '100664', '100755'];
 
 /** Windows would make one file of `A.md` and `a.md`. */
-const checkTwins = (paths: string[]) => {
+export const checkTwins = (paths: string[], what = 'skill') => {
   const known = new Map<string, string>();
   for (const path of paths) {
     const parts = path.split('/');
@@ -44,10 +44,28 @@ const checkTwins = (paths: string[]) => {
       const other = known.get(key) ?? part;
       if (other !== part) {
         throw new Error(
-          `Windows cannot keep both ${other} and ${part}, so this skill cannot be used.`
+          `Windows cannot keep both ${other} and ${part}, so this ${what} cannot be used.`
         );
       }
       known.set(key, part);
+    }
+  }
+};
+
+/** Refuses what would lead out of the folder, or is not a file. */
+export const checkEntries = (
+  entries: Pick<Repo['entries'][number], 'path' | 'mode' | 'type'>[],
+  what = 'skill'
+) => {
+  for (const { path, mode, type } of entries) {
+    if (!path.split('/').every(isSafeName)) {
+      throw new Error(`This ${what} has a file with an unsafe name: ${path}.`);
+    }
+    if (mode === LINK) {
+      throw new Error(`This ${what} has a link in it: ${path}.`);
+    }
+    if (type !== 'blob' || !NORMAL.includes(mode)) {
+      throw new Error(`This ${what} has another repo in it: ${path}.`);
     }
   }
 };
@@ -58,17 +76,7 @@ export const readVersion = (repo: Repo, folder: string): Version => {
   const inside = repo.entries
     .filter(({ path, type }) => path.startsWith(start) && type !== 'tree')
     .map((entry) => ({ ...entry, path: entry.path.slice(start.length) }));
-  for (const { path, mode, type } of inside) {
-    if (!path.split('/').every(isSafeName)) {
-      throw new Error(`This skill has a file with an unsafe name: ${path}.`);
-    }
-    if (mode === LINK) {
-      throw new Error(`This skill has a link in it: ${path}.`);
-    }
-    if (type !== 'blob' || !NORMAL.includes(mode)) {
-      throw new Error(`This skill has another repo in it: ${path}.`);
-    }
-  }
+  checkEntries(inside);
   const files = inside.map(({ path, size = 0, sha }) => ({ path, size, sha }));
   checkLimits(files);
   checkTwins(files.map(({ path }) => path));

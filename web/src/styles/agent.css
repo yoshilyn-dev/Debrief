@@ -248,15 +248,15 @@
   margin-top: 8px;
   padding: 10px 14px 11px;
   border-radius: 11px;
-  box-shadow: inset 0 0 0 1px #3a3a3a;
+  background: #161616;
   color: var(--on-quiet);
   font-weight: 600;
   font-size: 14.5px;
   text-align: center;
   outline-offset: -3px;
 }
-.part-add:hover {
-  background: #1d1d1d;
+.part-add:hover:where(:enabled) {
+  background: #232323;
   color: var(--on);
 }
 
@@ -289,7 +289,7 @@
   color: var(--ink);
 }
 .agent-foot :where(.button:not(.line)):hover {
-  background: #fff;
+  background: #cfcfca;
 }
 .agent-foot :where(.button):disabled {
   background: #2b2b2b;
@@ -370,8 +370,16 @@
   .agent-page .setup-tabs {
     gap: 0;
   }
-  .agent-page :where(.setup-tabs) > button {
-    padding: 6px 9px;
+  .agent-head {
+    gap: 8px;
+  }
+  .agent-head .back-bar button {
+    gap: 7px;
+    padding: 9px 13px 9px 10px;
+  }
+  .setup.agent-page .setup-tabs > button {
+    padding: 6px 7px;
+    font-size: 14px;
   }
   .agent-foot > p {
     flex-basis: 100px;

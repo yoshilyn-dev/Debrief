@@ -52,8 +52,7 @@ const SOON = { interval: 20, timeout: 8000 };
 describe('createTerminals', () => {
   const processes = createProcesses();
   const checkFolder = vi.fn(async () => {});
-  const startVscode = vi.fn(async () => {});
-  const terminals = createTerminals({ checkFolder, processes, startVscode });
+  const terminals = createTerminals({ checkFolder, processes });
   const start = () => {
     const project = makeProject();
     const read = () => terminals.read(project);
@@ -73,10 +72,7 @@ describe('createTerminals', () => {
     return { project, read, send, run, findPid };
   };
 
-  afterEach(() => {
-    checkFolder.mockReset();
-    startVscode.mockReset();
-  });
+  afterEach(() => checkFolder.mockReset());
   afterAll(async () => {
     await terminals.closeAll();
     await processes.closeAll(0);
@@ -204,7 +200,7 @@ describe('createTerminals', () => {
         hold = done;
       });
     const own = createTerminals({
-      ...{ checkFolder, startVscode },
+      checkFolder,
       processes: { ...processes, keep },
     });
     const project = makeProject();
@@ -257,18 +253,6 @@ describe('createTerminals', () => {
     expect(await run('cd')).toEqual(['> cd', project]);
   });
 
-  it('opens the folder it is in, without a shell of its own', async () => {
-    const { project, read, run } = start();
-    await terminals.openInVscode(project);
-    expect(startVscode).toHaveBeenLastCalledWith(project);
-    expect((await read()).isOpen).toBe(false);
-    await run('cd sub/deep');
-    await terminals.openInVscode(project);
-    expect(startVscode).toHaveBeenLastCalledWith(join(project, 'sub', 'deep'));
-    startVscode.mockRejectedValue(new Error('No VS Code.'));
-    await expect(terminals.openInVscode(project)).rejects.toThrow('No VS');
-  });
-
   it('opens a new shell after the last one ended by itself', async () => {
     const { project, read, run } = start();
     await run('cd sub');
@@ -280,7 +264,7 @@ describe('createTerminals', () => {
   it('does not keep the app open while nothing runs', async () => {
     const own = createProcesses();
     const idle = createTerminals({
-      ...{ checkFolder, startVscode },
+      checkFolder,
       processes: own,
     });
     await idle.restart(makeProject());
@@ -302,7 +286,7 @@ describe('createTerminals', () => {
     async (command) => {
       const own = createProcesses();
       const closing = createTerminals({
-        ...{ checkFolder, startVscode },
+        checkFolder,
         processes: own,
       });
       const project = makeProject();
@@ -326,7 +310,10 @@ describe('createTerminals', () => {
   );
 
   it('is not one of the jobs', async () => {
-    const jobs = createJobs({ checkFolder, processes });
+    const jobs = createJobs({
+      ...{ checkFolder, processes },
+      startVscode: async () => {},
+    });
     await start().run('echo hi');
     expect(jobs.list()).toEqual([]);
   });
@@ -339,11 +326,9 @@ describe('createTerminals', () => {
       terminals.read(project),
       terminals.stop(project),
       terminals.restart(project),
-      terminals.openInVscode(project),
     ];
     for (const { status } of await Promise.allSettled(all)) {
       expect(status).toBe('rejected');
     }
-    expect(startVscode).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import { type RefObject, useRef } from 'react';
 
 import { AgentPanel } from './components/AgentPanel/AgentPanel';
+import { BackupSide } from './components/BackupSide/BackupSide';
 import { General } from './components/General/General';
 import { RoutePart } from './components/RoutePart/RoutePart';
 import { RuleSide } from './components/RuleSide/RuleSide';
@@ -8,7 +9,12 @@ import { SkillSide } from './components/SkillSide/SkillSide';
 import { StepPanel } from './components/StepPanel/StepPanel';
 import { useAgentDrafts } from './hooks/useAgentDrafts';
 
-import type { OpenRule, OpenSkill, SetupTab } from '~/constants/setupTabs';
+import type {
+  OpenBackup,
+  OpenRule,
+  OpenSkill,
+  SetupTab,
+} from '~/constants/setupTabs';
 import {
   useArchiveAgent,
   useSaveAgent,
@@ -20,7 +26,9 @@ import { chooseMascot } from '~/utils/chooseMascot';
 import { keepSelected, type SetupSelected } from '~/utils/keepSelected';
 import { putRoute } from '~/utils/putRoute';
 import { readAgentForm } from '~/utils/readAgentForm';
+import type { SetupWay, SetupWays } from '~/utils/setupWays';
 import type { AgentSchema, RouteSchema } from '~shared/board';
+import type { SetupPartSchema } from '~shared/contract';
 
 type Props = {
   project: string;
@@ -30,10 +38,14 @@ type Props = {
   selected: SetupSelected;
   skill: OpenSkill;
   rule: OpenRule;
+  backup: OpenBackup;
+  ways: SetupWays;
   dark: boolean;
   onSelect: (selected: SetupSelected) => void;
   onSkill: (skill: OpenSkill) => void;
   onRule: (rule: OpenRule) => void;
+  onBackup: (backup: OpenBackup) => void;
+  onWay: (part: SetupPartSchema, way: SetupWay) => void;
   onOpen: (agent: string) => void;
   tryButton: RefObject<HTMLButtonElement>;
   onTry: (agent: string) => void;
@@ -47,10 +59,14 @@ export const SetupSide = ({
   selected: chosen,
   skill,
   rule,
+  backup,
+  ways,
   dark,
   onSelect,
   onSkill,
   onRule,
+  onBackup,
+  onWay,
   onOpen,
   tryButton,
   onTry,
@@ -67,6 +83,17 @@ export const SetupSide = ({
   }
   if (tab === 'rules') {
     return <RuleSide project={project} open={rule} onOpen={onRule} />;
+  }
+  if (tab === 'backup') {
+    return (
+      <BackupSide
+        project={project}
+        open={backup}
+        onOpen={onBackup}
+        ways={ways}
+        onWay={onWay}
+      />
+    );
   }
   if (!setup) return null;
 

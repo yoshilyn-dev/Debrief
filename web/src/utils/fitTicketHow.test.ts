@@ -5,7 +5,7 @@ import { fitTicketHow } from './fitTicketHow';
 import type { ModelSchema } from '~shared/contract';
 
 const model = (id: string, efforts: ModelSchema['efforts']): ModelSchema => ({
-  ...{ id, name: id, about: '', efforts },
+  ...{ id, name: id, about: '', efforts, maker: 'claude' },
 });
 const models = [model('sonnet', ['low', 'medium', 'high']), model('haiku', [])];
 

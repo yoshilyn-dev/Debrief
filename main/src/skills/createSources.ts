@@ -1,5 +1,7 @@
 import { join } from 'node:path';
 
+import { createQueue } from '../createQueue';
+
 import { type Files, isBlob, isVersion } from './blobs';
 import { type createGithub, LimitError } from './createGithub';
 import type { createOnline } from './createOnline';
@@ -40,16 +42,6 @@ type Local = {
 
 const explain = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
-
-/** One after the other, also when an earlier one fails. */
-const createQueue = () => {
-  let last: Promise<unknown> = Promise.resolve();
-  return <T>(work: () => Promise<T>): Promise<T> => {
-    const next = last.then(work);
-    last = next.catch(() => undefined);
-    return next;
-  };
-};
 
 /** Git can bring in the newest one too, as skills are part of the project. */
 const findMine = ({ mine, newest }: SkillRecord, { files }: Local) =>

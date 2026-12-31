@@ -27,11 +27,6 @@ export const UpdateSkill = ({ project, name, onOpen }: Props) => {
   return (
     <>
       <h2>{`Update ${name}`}</h2>
-      <p>
-        <button type='button' className='link' onClick={goBack}>
-          Back to the skill
-        </button>
-      </p>
       {query.isPending && <p role='status'>Reading what changed.</p>}
       {query.isError && (
         <Problem text={query.error.message} onRetry={query.refetch} />

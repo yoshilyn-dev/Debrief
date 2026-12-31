@@ -1,5 +1,6 @@
 import { FileChange } from './components/FileChange/FileChange';
 
+import { BackBar } from '~/components/BackBar/BackBar';
 import { Problem } from '~/components/Problem/Problem';
 import { useTicketChangesQuery } from '~/hooks/queries/boardQueries';
 import { countOpenFiles } from '~/utils/countOpenFiles';
@@ -12,11 +13,9 @@ export const Changes = ({ project, ticket, onBack }: Props) => {
 
   return (
     <section className='changes' aria-label='Changes'>
+      <BackBar to='Comms' onBack={onBack} />
       <header className='chat-head'>
         <h2>Changes</h2>
-        <button type='button' className='button line' onClick={onBack}>
-          Back to comms
-        </button>
         <p>
           {`Ticket ${ticket}`}
           {files &&

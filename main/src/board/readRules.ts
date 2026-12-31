@@ -12,12 +12,12 @@ const settingsSchema = z.object({
   }),
 });
 
-/** A separate copy misses the settings that are not in git. */
-export const readRules = async (project: string) => {
+/** The rules in a `.claude` folder. */
+export const readRulesIn = async (folder: string) => {
   const all = await Promise.all(
     ['settings.json', 'settings.local.json'].map(async (name) => {
       try {
-        const text = await readFile(join(project, '.claude', name), 'utf8');
+        const text = await readFile(join(folder, name), 'utf8');
         return settingsSchema.parse(JSON.parse(text)).permissions;
       } catch {
         return { allow: [], ask: [], deny: [] };
@@ -32,3 +32,7 @@ export const readRules = async (project: string) => {
     deny: collect('deny'),
   };
 };
+
+/** A separate copy misses the settings that are not in git. */
+export const readRules = (project: string) =>
+  readRulesIn(join(project, '.claude'));

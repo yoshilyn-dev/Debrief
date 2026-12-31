@@ -5,6 +5,7 @@ import { MdFile } from '../MdFile/MdFile';
 import { Remove } from '../Remove/Remove';
 import { Rows } from '../Rows/Rows';
 
+import { BackBar } from '~/components/BackBar/BackBar';
 import { Chips } from '~/components/Chips/Chips';
 import { Mascot } from '~/components/Mascot/Mascot';
 import { ModelFields } from '~/components/ModelFields/ModelFields';
@@ -114,6 +115,7 @@ export const AgentPanel = ({
 
   return (
     <fieldset disabled={isSaving}>
+      <BackBar to='All settings' onBack={onAllSettings} />
       <div className='portrait'>
         <Mascot name={mascot} pose='idle' scale={3} />
         <input
@@ -150,9 +152,6 @@ export const AgentPanel = ({
           onClick={() => setDressing(!dressing)}
         >
           Change mascot
-        </button>
-        <button type='button' className='button line' onClick={onAllSettings}>
-          All settings
         </button>
       </div>
       {dressing && (

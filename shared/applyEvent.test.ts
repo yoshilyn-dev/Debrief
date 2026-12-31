@@ -5,6 +5,7 @@ import type { ChatState, OfficeEvent } from './contract';
 
 const EMPTY: ChatState = {
   id: 'a',
+  maker: 'claude',
   project: 'C:/shop',
   title: 'Shop',
   items: [],

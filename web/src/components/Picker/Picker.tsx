@@ -70,7 +70,15 @@ export const Picker = <T extends string>({
 
   const show = () => {
     if (!button.current) return;
-    const at = button.current.getBoundingClientRect();
+    const { offsetWidth, offsetHeight } = button.current;
+    const box = button.current.getBoundingClientRect();
+    // The button is squished on the click, but only around its middle.
+    const at = new DOMRect(
+      box.left + (box.width - offsetWidth) / 2,
+      box.top + (box.height - offsetHeight) / 2,
+      offsetWidth,
+      offsetHeight
+    );
     const isTight =
       wanted === 'down' &&
       innerHeight - at.bottom < LEAST &&

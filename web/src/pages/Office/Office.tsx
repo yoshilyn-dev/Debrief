@@ -35,7 +35,12 @@ import { UsageSide } from './components/UsageSide/UsageSide';
 
 import { Mascot } from '~/components/Mascot/Mascot';
 import { Problem } from '~/components/Problem/Problem';
-import type { OpenRule, OpenSkill, SetupTab } from '~/constants/setupTabs';
+import type {
+  OpenBackup,
+  OpenRule,
+  OpenSkill,
+  SetupTab,
+} from '~/constants/setupTabs';
 import { TABS, type Tab } from '~/constants/tabs';
 import {
   useAccountQuery,
@@ -56,6 +61,8 @@ import { isSameFolder } from '~/utils/isSameFolder';
 import type { SetupSelected } from '~/utils/keepSelected';
 import type { JumpRow } from '~/utils/listJumps';
 import { nameFolder } from '~/utils/nameFolder';
+import type { SetupWay, SetupWays } from '~/utils/setupWays';
+import type { SetupPartSchema } from '~shared/contract';
 
 const USUAL_SHARE = 46;
 const USUAL_BOARD_SHARE = 28;
@@ -103,6 +110,9 @@ export const Office = () => {
   const [setupTab, setSetupTab] = useState<SetupTab>('team');
   const [skill, setSkill] = useState<OpenSkill>(null);
   const [rule, setRule] = useState<OpenRule>(null);
+  const [backup, setBackup] = useState<OpenBackup>(null);
+  const [ways, setWays] = useState<SetupWays>({});
+  const [sendMessage, setSendMessage] = useState<string | null>(null);
   const [routes, setRoutes] = useState<Record<string, string>>({});
   const [drawer, setDrawer] = useStored<boolean>('office-drawer');
   const [job, setJob] = useState<ShownJob>(null);
@@ -126,6 +136,9 @@ export const Office = () => {
         setAgentPage(null);
         setSkill(null);
         setRule(null);
+        setBackup(null);
+        setWays({});
+        setSendMessage(null);
       }),
     [setLastProject]
   );
@@ -209,7 +222,12 @@ export const Office = () => {
     setAgentPage(null);
     setSkill(null);
     setRule(null);
+    setBackup(null);
+    setWays({});
+    setSendMessage(null);
   };
+  const chooseWay = ({ id, seen }: SetupPartSchema, way: SetupWay) =>
+    setWays((now) => ({ ...now, [id]: { seen, way } }));
   const select = (next: Selected) => {
     setSelected(next);
     showView(COMMS);
@@ -287,7 +305,7 @@ export const Office = () => {
     false;
   const marks: Partial<Record<Tab, string | false>> = {
     board: boards.data?.some(({ yours }) => yours > 0) && 'An agent is waiting',
-    projects: isAsking && 'Claude is waiting',
+    projects: isAsking && 'A chat is waiting',
   };
   const pickedAgent =
     setupTab === 'team' && picked?.kind === 'agent' ? picked.name : null;
@@ -382,11 +400,17 @@ export const Office = () => {
               selected={picked}
               skill={skill}
               rule={rule}
+              backup={backup}
+              ways={ways}
+              sendMessage={sendMessage}
               onTab={setSetupTab}
               onOpen={(route) => setRoutes({ ...routes, [project]: route })}
               onSelect={setPicked}
               onSkill={setSkill}
               onRule={setRule}
+              onBackup={setBackup}
+              onWay={chooseWay}
+              onSendMessage={setSendMessage}
             />
           )}
           {tab === 'usage' && <Usage marked={marked} />}
@@ -444,7 +468,8 @@ export const Office = () => {
                 openProject(chat.project);
                 setTab('projects');
               }}
-              onList={() => setListed(true)}
+              back='Your chats'
+              onBack={() => setListed(true)}
             />
           )}
           {hasComms && project && view.kind === 'comms' && (
@@ -474,6 +499,7 @@ export const Office = () => {
                 openProject(project);
                 setTab('projects');
               }}
+              back='Comms'
               onBack={() => setView(COMMS)}
             />
           )}
@@ -531,10 +557,14 @@ export const Office = () => {
             selected={picked}
             skill={skill}
             rule={rule}
+            backup={backup}
+            ways={ways}
             dark={dark}
             onSelect={setPicked}
             onSkill={setSkill}
             onRule={setRule}
+            onBackup={setBackup}
+            onWay={chooseWay}
             onOpen={setAgentPage}
             tryButton={tryButton}
             onTry={(agent) => tryAgent(project, agent)}
@@ -560,6 +590,8 @@ export const Office = () => {
             onStarted={(chatId) => nameChat(side.key, chatId)}
             onNewChat={() => openChat(side.project, null)}
             onProject={() => openProject(side.project)}
+            back={nameProject(side.project)}
+            onBack={() => openProject(side.project)}
           />
         )}
         {onProjects && !side && projects.isSuccess && (

@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import type { CanUseTool, Options } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -75,7 +79,10 @@ const createFake = () => {
     };
   };
   return {
-    claude: { open } as unknown as Props['claude'],
+    claude: {
+      open,
+      findTalk: async () => undefined,
+    } as unknown as Props['claude'],
     opened,
     pushed,
     missed,
@@ -110,9 +117,11 @@ describe('createChats', () => {
   let added: RawMessage[];
   let delays: number[];
   let untold: ChatItem[];
+  const findAgent = vi.fn<Props['findAgent']>();
   const read = vi.fn();
   const old: ChatState = {
     id: OLD,
+    maker: 'claude',
     project: 'D:\\shop',
     title: 'Old chat',
     items: [],
@@ -150,6 +159,7 @@ describe('createChats', () => {
       checkFolder: async (path) => {
         if (path === 'D:\\strange') throw new Error('Not trusted.');
       },
+      findAgent,
       emit: (event) => events.push(event),
     });
   });
@@ -227,6 +237,71 @@ describe('createChats', () => {
     await settle();
     expect(chats.isSameChat(OLD)).toBe(true);
     expect(chats.isSameChat(chatId)).toBe(false);
+  });
+
+  describe('with two makers', () => {
+    const FAKE = 'antigravity/Fake';
+    const project = 'D:\\shop';
+    const stays = (who: string) =>
+      `This chat stays with ${who}. Start a new chat to change that.`;
+
+    it.each([
+      ['Antigravity', FAKE, 'opus'],
+      ['Claude', 'haiku', FAKE],
+    ])('keeps a chat with %s', async (who, model, other) => {
+      const { chatId } = await chats.start({ ...message, project, model });
+      const sent = chats.send({ ...message, chatId, model: other });
+      await expect(sent).rejects.toThrow(stays(who));
+      const changed = chats.setHow(chatId, { ...how, model: other });
+      await expect(changed).rejects.toThrow(stays(who));
+      expect(fake.pushed).toEqual(['Hello']);
+      expect(fake.query().setModel).not.toHaveBeenCalled();
+      expect(fake.opened).toHaveLength(1);
+    });
+    it('also an old one that is not open', async () => {
+      read.mockResolvedValue({ ...old, maker: 'antigravity' });
+      const sent = chats.send({ ...message, chatId: OLD });
+      await expect(sent).rejects.toThrow(stays('Antigravity'));
+      expect(fake.opened).toEqual([]);
+    });
+    it('sends no commands to Antigravity', async () => {
+      const words = 'Commands only work with Claude.';
+      const start = { ...message, project, model: FAKE };
+      const first = chats.start({ ...start, text: '/clear' });
+      await expect(first).rejects.toThrow(words);
+      expect(fake.opened).toEqual([]);
+      const { chatId } = await chats.start(start);
+      const sent = chats.send({ ...message, chatId, model: FAKE, text: '/x' });
+      await expect(sent).rejects.toThrow(words);
+      expect(fake.pushed).toEqual(['Hello']);
+    });
+    it('gives Claude the model too when you talk to an agent', async () => {
+      const shop = mkdtempSync(join(tmpdir(), 'office-agent-'));
+      mkdirSync(join(shop, '.claude/agents'), { recursive: true });
+      const file = join(shop, '.claude/agents/tester.md');
+      writeFileSync(file, '---\nname: tester\n---\nTry.\n');
+      await chats.start({ ...message, project: shop, agent: 'tester' });
+      rmSync(shop, { recursive: true });
+      expect(fake.opened[0]).toMatchObject({ agent: 'tester', model: 'haiku' });
+      expect(fake.opened[0]).not.toHaveProperty('agents');
+      expect(findAgent).not.toHaveBeenCalled();
+    });
+    it('says who it is about', async () => {
+      const { chatId } = await chats.start({
+        ...{ ...message, project, model: FAKE },
+      });
+      fake.send('close');
+      await settle();
+      expect((await stateOf(chatId)).items.at(-1)).toMatchObject({
+        text: 'Antigravity closed. Send a message to go on.',
+      });
+    });
+    it('stops a working Antigravity when the app closes', async () => {
+      await chats.start({ ...message, project, model: FAKE });
+      chats.closeAll();
+      await settle();
+      expect(fake.closed).toEqual([1]);
+    });
   });
 
   it('changes the model and plan of an open chat', async () => {

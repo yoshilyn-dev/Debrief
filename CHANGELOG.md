@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.8.0 (beta)
+
+### New
+
+- **Backup:** Debrief keeps your whole setup before a big change and before the
+  first change of a day. See what was different, and go back. You can also keep
+  one yourself, with a name.
+- **Link a repo, if you want one:** see what differs between your setup and a
+  branch of any Git repo, side by side. Each project has its own link.
+- **Send and take over:** put your changes in the repo in one commit, or take
+  over what is new there. You see everything first, and nothing is sent by
+  itself. A small mark says how many changes are not sent.
+- **Shared branch:** when it has something new, read it and choose for each part
+  to bring it into your own branch or to keep yours.
+- **Antigravity, if you want it:** turn it on in Setup to use the Gemini models
+  of your Google plan next to Claude, for your agents and in your chats. You
+  choose which model is the default.
+
+### Better
+
+- **One way back:** everything you open has the same button at its top left. It
+  says where it goes, and it stays in view while you scroll.
+- **Soft buttons:** a button fades and lifts a little when you point at it, and
+  springs back when you press it.
+- **Clear navigation:** the menu, the tabs and the way back are easier to see. A
+  highlight slides to where you are.
+- **VS Code opens your folder:** in the Run panel, it opens the folder you
+  picked, and you see which branch that folder is on.
+- **Buttons without a line:** they are soft grey instead of having a bright
+  outline.
+
+### Not included with Antigravity
+
+- Changing a chat from Claude to Antigravity, or back. Start a new chat for that.
+- `/` commands, and an "always" button when it asks for a command.
+- Chats you had in Antigravity itself, and what you add there to a chat from
+  Debrief.
+- The Usage page, which is only about Claude.
+
 ## 0.7.0 (beta)
 
 ### New

@@ -1,3 +1,66 @@
+/* The phone page does not load this file, so all movement of buttons is here. */
+button {
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(
+    .button,
+    .back-bar button,
+    .picker,
+    .jump-button,
+    .replay-ticket,
+    .show-more,
+    .part-add,
+    .part-tool,
+    .drop,
+    .mic,
+    .round,
+    .toggle,
+    button.chip,
+    .amount button,
+    .shelf-new button,
+    .code button,
+    .setup-mark,
+    .step-kind,
+    .pictures [type="button"]
+  ):not(:disabled) {
+    --squish: 0.94;
+    transition:
+      background-color 0.15s,
+      color 0.15s,
+      box-shadow 0.15s,
+      translate 0.35s cubic-bezier(0.34, 1.9, 0.5, 1),
+      scale 0.35s cubic-bezier(0.34, 1.9, 0.5, 1);
+
+    &:is(.show-more, .part-add) {
+      --squish: 0.985;
+    }
+    &:hover {
+      translate: 0 -1px;
+    }
+    /* What it leaves by moving still belongs to it, or it would tremble. */
+    &:hover::after {
+      position: absolute;
+      inset: 100% 0 -2px;
+      content: "";
+    }
+    &:active {
+      translate: none;
+      scale: var(--squish);
+      transition-duration: 0.15s, 0.15s, 0.15s, 0.08s, 0.08s;
+    }
+    /* And a click on the edge still counts. */
+    &:active::after {
+      position: absolute;
+      inset: calc(-4% - 2px);
+      content: "";
+    }
+  }
+}
+
 .menu {
   z-index: 10;
   display: flex;
@@ -45,7 +108,7 @@
   font-size: 14px;
   line-height: 1.35;
 }
-.picker:hover,
+.picker:hover:where(:enabled),
 .picker[aria-expanded="true"] {
   background: var(--soft-hover);
 }
@@ -205,12 +268,174 @@
 :root[data-theme="dark"] .mic canvas {
   filter: invert(1);
 }
-.mic:hover,
-.round:hover {
+.mic:hover:where(:enabled),
+.round:hover:where(:enabled) {
   background: var(--soft-hover);
 }
 .mic[aria-pressed="true"] {
   background: var(--ink);
+}
+
+.back-bar {
+  display: flex;
+  min-width: 0;
+}
+.back-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 9px 18px 9px 13px;
+  border-radius: 12px;
+  background: var(--soft-hover);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+}
+.back-bar span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.back-bar svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.back-bar button:where(:hover:enabled) {
+  background: var(--edge);
+}
+.back-bar button:disabled {
+  color: var(--quiet);
+}
+.board .back-bar button {
+  background: #262626;
+  color: var(--on);
+}
+.board .back-bar button:where(:hover:enabled) {
+  background: #363636;
+}
+.agent-head > .back-bar {
+  flex: none;
+}
+.chat-head > .back-bar {
+  grid-column: 1 / -1;
+  margin-bottom: 5px;
+}
+/* It covers the padding of what scrolls, so nothing shows above it. */
+:is(.detail, .comms-head, .changes) .back-bar {
+  position: sticky;
+  z-index: 1;
+  background: var(--paper);
+  /* Between two pixels, a line of what is behind it would show. */
+  box-shadow: 0 -1px var(--paper);
+}
+.detail .back-bar {
+  top: -20px;
+  margin: -20px -12px 6px -22px;
+  padding: 16px 12px 8px 22px;
+}
+.comms-head .back-bar {
+  top: -16px;
+  margin: -16px -10px 2px -22px;
+  padding: 16px 10px 8px 22px;
+}
+.changes > .back-bar {
+  top: 0;
+  padding: 16px 10px 8px 22px;
+}
+.changes > .back-bar + .chat-head {
+  padding-top: 2px;
+}
+/* A tall hat or a snore stands out above it. */
+.back-bar + .portrait {
+  margin-top: 14px;
+}
+/* Or a field you tab up to would be under it. */
+:is(.detail, .comms-head, .changes):has(.back-bar) {
+  scroll-padding-top: 72px;
+}
+
+/* One highlight that slides to the current one. */
+.rail,
+.setup .tabs,
+.board-views,
+.talk-tabs {
+  position: relative;
+  isolation: isolate;
+  anchor-scope: --current;
+}
+:is(.rail, .setup .tabs, .board-views, .talk-tabs)
+  > :is([aria-current="page"], [aria-current="true"]) {
+  anchor-name: --current;
+}
+:where(.rail, .setup .tabs, .board-views, .talk-tabs)::before {
+  position: absolute;
+  z-index: -1;
+  top: anchor(top);
+  left: anchor(left);
+  width: anchor-size(width);
+  height: anchor-size(height);
+  border-radius: 9px;
+  background: var(--on);
+  pointer-events: none;
+  content: "";
+  position-anchor: --current;
+}
+.rail::before {
+  border-radius: 12px;
+}
+.setup .tabs:not(.setup-tabs)::before {
+  background: #303030;
+}
+.talk-tabs::before {
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+}
+:root[data-theme="dark"] .talk-tabs::before {
+  background: var(--menu-active);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.rail, .setup .tabs, .board-views, .talk-tabs)::before {
+    transition: 0.32s cubic-bezier(0.2, 0.9, 0.25, 1);
+    transition-property: top, left, width, height;
+  }
+}
+
+.board-views,
+.setup .tabs.setup-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  align-self: flex-start;
+  max-width: calc(100% - 52px);
+  padding: 4px;
+  border-radius: 13px;
+  background: #1b1b1b;
+}
+:is(.board-views, .setup .setup-tabs) > button {
+  padding: 7px 16px;
+  border-radius: 9px;
+  color: #b4b4af;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 21px;
+  outline-offset: -3px;
+}
+:is(.board-views, .setup .setup-tabs) > button:hover {
+  background: #2b2b2b;
+  color: var(--on);
+}
+:is(.board-views, .setup .setup-tabs) > [aria-current="true"],
+:is(.board-views, .setup .setup-tabs) > [aria-current="true"]:hover {
+  background: none;
+  color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

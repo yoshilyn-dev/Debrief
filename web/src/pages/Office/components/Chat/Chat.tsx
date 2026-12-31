@@ -16,6 +16,7 @@ import {
   useStartChat,
 } from '~/hooks/queries/chatQueries';
 import type { ChatItem, RequestPayload } from '~shared/contract';
+import { type Maker, nameMaker } from '~shared/makers';
 
 type Sending = { id: number; text: string; images: number; after: number };
 
@@ -29,10 +30,9 @@ type Props = {
   onStarted: (chatId: string) => void;
   onNewChat?: () => void;
   onProject: () => void;
-  /** To the comms it came from. */
-  onBack?: () => void;
-  /** To the list it came from. */
-  onList?: () => void;
+  /** Where the way back goes. */
+  back: string;
+  onBack: () => void;
 };
 
 export const Chat = ({
@@ -43,8 +43,8 @@ export const Chat = ({
   onStarted,
   onNewChat,
   onProject,
+  back,
   onBack,
-  onList,
 }: Props) => {
   const { data: chat, ...read } = useChatQuery(chatId);
   const { data: listed } = useListedChat(chatId);
@@ -53,6 +53,8 @@ export const Chat = ({
   const sendMessage = useSendMessage();
   const [sending, setSending] = useState<Sending[]>([]);
   const [sent, setSent] = useState(0);
+  const [chosen, setChosen] = useState<Maker>('claude');
+  const who = nameMaker(chat?.maker ?? chosen);
   const input = useRef<HTMLTextAreaElement>(null);
   const focusInput = () => input.current?.focus();
 
@@ -106,20 +108,20 @@ export const Chat = ({
   };
 
   return (
-    <section className='chat' aria-label='Chat with Claude'>
+    <section className='chat' aria-label={`Chat with ${who}`}>
       <ChatHead
         title={chat?.title || listed?.title || listed?.first || 'New chat'}
         projectName={projectName}
         running={isOpen ? (chat?.running ?? null) : null}
         onProject={onProject}
-        onNewChat={chatId ? onNewChat : undefined}
+        back={back}
         onBack={onBack}
-        onList={onList}
+        onNewChat={chatId ? onNewChat : undefined}
       />
       <Feed key={chat ? 'chat' : 'empty'} items={items} sent={sent}>
         {!chatId && !waiting.length && (
           <p className='note'>
-            Claude can read and change the files in this folder.
+            {`${who} can read and change the files in this folder.`}
           </p>
         )}
         {chatId && read.isPending && !waiting.length && (
@@ -140,6 +142,7 @@ export const Chat = ({
           <Ask
             key={ask.id}
             ask={ask}
+            who={who}
             more={asks.length - 1}
             onAnswered={focusInput}
           />
@@ -148,6 +151,8 @@ export const Chat = ({
       <Composer
         chatId={chatId}
         project={project}
+        maker={chat?.maker}
+        onMaker={setChosen}
         hints={hints}
         input={input}
         isOpen={isOpen}

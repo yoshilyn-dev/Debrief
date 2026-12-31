@@ -56,14 +56,21 @@ describe('createRemoteAnswer', () => {
     ...['listRules', 'readRule', 'createRule', 'saveRule', 'removeRule'],
     ...['listRuleVersions', 'keepRuleVersion', 'countRuleMatches'],
     ...['listMcpServers'],
+    ...['antigravity', 'turnAntigravity', 'setUsualModel'],
     ...['archiveAgent', 'listArchivedAgents', 'restoreArchivedAgent'],
     ...['deleteArchivedAgent', 'startTrial', 'sendTrial', 'closeTrial'],
+    ...['listOldSetups', 'keepSetup', 'readOldSetup', 'restoreOldSetup'],
+    ...['deleteOldSetup', 'lookAtRepo', 'linkSetupRepo', 'unlinkSetupRepo'],
+    ...['readSetupRepo', 'checkSetupRepo', 'readSetupItem', 'sendSetup'],
+    ...['takeSetup', 'startSetupBranch', 'readFromShared', 'bringFromShared'],
   ])('never lets a phone use %s, also in a project you trust', async (name) => {
     expect(requestSchemas).toHaveProperty(name);
     const skill = { project: SHOP, scope: 'project', name: 'pixels' };
     const rule = { path: 'AGENTS.md', patterns: ['src/**'] };
     const texts = { about: 'Hi', before: 'Hi', text: 'Hi' };
-    const payload = { ...skill, ...rule, ...texts };
+    const link = { url: 'https://github.com/a/b', branch: 'main' };
+    const setup = { ...link, shared: null, id: 'AGENTS.md' };
+    const payload = { ...skill, ...rule, ...texts, ...setup };
     expect(await ask(name, payload)).toHaveProperty('error');
     expect(answer).not.toHaveBeenCalled();
   });

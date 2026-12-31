@@ -4,6 +4,7 @@ import { Feed } from '../Chat/components/Feed/Feed';
 import { Line } from '../Comms/components/Line/Line';
 import { Speaker } from '../Comms/components/Speaker/Speaker';
 
+import { BackBar } from '~/components/BackBar/BackBar';
 import { Markdown } from '~/components/Markdown/Markdown';
 import { Problem } from '~/components/Problem/Problem';
 import { useBoardQuery, useTicketQuery } from '~/hooks/queries/boardQueries';
@@ -98,12 +99,8 @@ export const Replay = ({ project, ticket: id, onBack }: Props) => {
   return (
     <section className='comms' aria-label={`Replay of ticket ${id}`}>
       <header className='comms-head'>
-        <div className='comms-title'>
-          <h2>{`Replay of ticket ${id}`}</h2>
-          <button type='button' className='button line' onClick={onBack}>
-            Back to comms
-          </button>
-        </div>
+        <BackBar to='Comms' onBack={onBack} />
+        <h2>{`Replay of ticket ${id}`}</h2>
         {ticket && <h3>{ticket.title}</h3>}
         {runs.length > 0 && (
           <ol className='replay-crew' aria-label='Who worked on it, in order'>

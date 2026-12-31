@@ -7,30 +7,12 @@
   overflow: hidden;
 }
 .board-page > .problem,
+.backup-parts > .problem,
 .rest {
   padding: 4px 26px 10px;
 }
 .board-views {
-  display: flex;
-  flex: none;
-  gap: 2px;
-  padding: 0 22px 8px;
-}
-.board-views button {
-  padding: 6px 11px;
-  border-radius: 8px;
-  color: var(--on-quiet);
-  font-weight: 600;
-  font-size: 14px;
-  line-height: 20px;
-  outline-offset: -3px;
-}
-.board-views button:hover {
-  color: var(--on);
-}
-.board-views [aria-current="true"] {
-  background: #2a2a2a;
-  color: var(--on);
+  margin: 4px 26px 10px;
 }
 .count {
   font-weight: 500;
@@ -326,8 +308,7 @@
   line-height: 18px;
 }
 .replay-ticket:hover {
-  background: var(--on);
-  color: var(--ink);
+  background: #3a3a3a;
 }
 .ticket > b {
   display: block;
@@ -479,7 +460,7 @@
   color: var(--ink);
 }
 .no-team .button:not(.line):hover {
-  background: #fff;
+  background: #cfcfca;
 }
 
 @container (max-width: 960px) {
@@ -488,11 +469,12 @@
     --gap: 8px;
   }
   .board-page > .problem,
+  .backup-parts > .problem,
   .rest {
     padding: 4px 18px 10px;
   }
   .board-views {
-    padding: 0 14px 6px;
+    margin: 2px 18px 8px;
   }
   .done-view {
     padding: 0 18px 18px;

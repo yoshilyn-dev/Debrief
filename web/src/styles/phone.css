@@ -58,6 +58,7 @@
   --soft: #e2e2dd;
   --soft-hover: #dcdcd6;
   --edge: #b4b4ae;
+  --ring: currentColor;
 }
 
 .phone-page {
@@ -110,6 +111,9 @@
 .phone .button.line:hover {
   background: none;
   color: var(--ink);
+}
+.phone .button.line:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--ring, currentColor);
 }
 .button:where(.phone *):disabled {
   background: var(--ink);

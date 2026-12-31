@@ -3,6 +3,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type RefObject,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -34,6 +35,8 @@ import { checkPicture } from '~/utils/checkPicture';
 import { explainError } from '~/utils/explainError';
 import { filterCommands } from '~/utils/filterCommands';
 import { fitHow } from '~/utils/fitHow';
+import { listModelOptions } from '~/utils/listModelOptions';
+import { offerModels } from '~/utils/offerModels';
 import { putBack } from '~/utils/putBack';
 import { EMPTY_DRAFT, type Picture } from '~/utils/readDrafts';
 import { readPicture } from '~/utils/readPicture';
@@ -42,10 +45,15 @@ import type {
   HowSchema,
   RequestPayload,
 } from '~shared/contract';
+import { findMaker, type Maker, nameMaker } from '~shared/makers';
 
 type Props = {
   chatId: string | null;
   project: string;
+  /** Undefined in a new chat, and until an old one has been read. */
+  maker: Maker | undefined;
+  /** Says who a new chat would be with. */
+  onMaker: (maker: Maker) => void;
   hints: string[];
   input: RefObject<HTMLTextAreaElement>;
   isOpen: boolean;
@@ -62,6 +70,8 @@ type Props = {
 export const Composer = ({
   chatId,
   project,
+  maker: chatMaker,
+  onMaker,
   hints,
   input,
   isOpen,
@@ -80,16 +90,21 @@ export const Composer = ({
   const models = useModelsQuery();
   const [lastHow, setLastHow] = useStored<HowSchema>('office-how');
   const wantedHow = draft.how ?? lastHow;
-  const how = models.data ? fitHow(wantedHow, models.data) : wantedHow;
-  const model = models.data?.models.find(({ id }) => id === how?.model);
+  const offered = models.data && offerModels(models.data, chatMaker);
+  const how = offered ? fitHow(wantedHow, offered) : wantedHow;
+  const model = offered?.models.find(({ id }) => id === how?.model);
+  const maker = chatMaker ?? findMaker(how?.model ?? '');
+  const isOff = chatMaker === 'antigravity' && offered?.start === null;
+  useEffect(() => onMaker(maker), [onMaker, maker]);
   const plan = draft.plan ?? chatPlan;
   const setModel = useSetChatModel();
   const setPlan = useSetChatPlan();
   const stop = useStopChat();
 
   const chooseHow = (next: Partial<HowSchema>) => {
-    if (!models.data || !how) return;
-    const chosen = fitHow({ ...how, ...next }, models.data);
+    if (!offered || !how) return;
+    const chosen = fitHow({ ...how, ...next }, offered);
+    if (!chosen) return;
     change({ how: chosen });
     setLastHow(chosen);
     if (chatId && isOpen) {
@@ -144,8 +159,10 @@ export const Composer = ({
   const menuId = useId();
   const [active, setActive] = useState(0);
   const [menuClosed, setMenuClosed] = useState(false);
-  const commands = useCommandsQuery(project, text.startsWith('/'));
-  const matches = menuClosed ? [] : filterCommands(commands.data ?? [], text);
+  const isCommand = maker === 'claude' && text.startsWith('/');
+  const commands = useCommandsQuery(project, isCommand);
+  const matches =
+    menuClosed || !isCommand ? [] : filterCommands(commands.data ?? [], text);
   const fillIn = (command: CommandSchema | undefined) =>
     command && change({ text: `/${command.name} ` });
   const handleMenuKey = (event: KeyboardEvent) => {
@@ -189,7 +206,8 @@ export const Composer = ({
     submit();
   };
 
-  const placeholder = chatId ? 'Message Claude' : 'What should Claude do?';
+  const who = nameMaker(maker);
+  const placeholder = chatId ? `Message ${who}` : `What should ${who} do?`;
 
   return (
     <div className='composer-area'>
@@ -200,13 +218,14 @@ export const Composer = ({
           onRetry={models.refetch}
         />
       )}
-      {commands.isError && text.startsWith('/') && (
+      {commands.isError && isCommand && (
         <Problem
           text='The commands could not be loaded.'
           error={commands.error}
           onRetry={commands.refetch}
         />
       )}
+      {isOff && <Problem text='Turn on Antigravity in Setup first.' />}
       {(problem || speech.error) && <Problem text={problem || speech.error} />}
       <Status
         pose={listening ? 'listen' : pose}
@@ -271,7 +290,7 @@ export const Composer = ({
         />
         <div className='composer-row'>
           <div>
-            {models.data && how && (
+            {offered && how && (
               <Picker
                 label='Model and effort'
                 opens='up'
@@ -281,11 +300,7 @@ export const Composer = ({
                     ? `${model.name}, ${EFFORT_TEXT[how.effort].name}`
                     : model?.name
                 }
-                options={models.data.models.map(({ id, name, about }) => ({
-                  value: id,
-                  name,
-                  about,
-                }))}
+                options={listModelOptions(offered.models)}
                 onChange={(next) => chooseHow({ model: next })}
                 footer={
                   model?.efforts.length ? (
@@ -305,7 +320,7 @@ export const Composer = ({
               type='button'
               className='toggle'
               aria-pressed={plan}
-              title='Claude makes a plan and asks you before it changes anything'
+              title={`${who} makes a plan and asks you before it changes anything`}
               onClick={togglePlan}
             >
               Plan first

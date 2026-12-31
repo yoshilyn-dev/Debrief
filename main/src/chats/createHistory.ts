@@ -10,6 +10,8 @@ import {
   type SDKSessionInfo,
 } from '@anthropic-ai/claude-agent-sdk';
 
+import type { Talk } from '../antigravity/openAntigravity';
+import { readTranscript } from '../antigravity/readTranscript';
 import { CLAUDE_FOLDER } from '../claude/claudeFolder';
 import { isInside } from '../isInside';
 
@@ -27,29 +29,44 @@ import type {
   ChatSummarySchema,
   SpokenSchema,
 } from '~shared/contract';
+import type { Maker } from '~shared/makers';
 
 const LONGEST_FIRST = 300;
 const SAVED_CHATS = join(CLAUDE_FOLDER, 'projects');
 const TICKET_COPY = /[\\/]\.claude[\\/]worktrees[\\/]office-\d+/i;
 
+/** Chats in the temp folder are leftovers of tests and scripts. */
+const isLeftOut = (folder: string) =>
+  isInside(folder, tmpdir()) || TICKET_COPY.test(folder);
+
 const titleOf = ({ summary, firstPrompt }: SDKSessionInfo) =>
   (summary || firstPrompt || 'Untitled chat').replace(/\s+/g, ' ').trim();
 
-export const createHistory = () => {
+/** While it runs, `agy` can still have to make the file. */
+const readTalk = async (talk: Talk) =>
+  readTranscript(await readFile(talk.transcript, 'utf8').catch(() => ''), talk);
+
+type Props = {
+  findTalk: (chatId: string) => Promise<Talk | undefined>;
+  /** The chats of Antigravity, by the id Debrief has for them. */
+  listTalks: () => Promise<
+    Record<string, Talk & { start: string; lastUse: string }>
+  >;
+};
+
+export const createHistory = ({ findTalk, listTalks }: Props) => {
   const list = async (): Promise<ChatSummarySchema[]> => {
-    const sessions = await listSessions();
+    const [sessions, talks] = await Promise.all([listSessions(), listTalks()]);
     // Windows saves one folder with and without capitals. Keep one spelling.
     const spelling = new Map<string, string>();
-    return sessions.flatMap((session) => {
+    const chats = sessions.flatMap((session) => {
       const { sessionId, customTitle, createdAt, lastModified } = session;
       // Claude Code no longer finds it in a very long chat.
       const { firstPrompt = '' } = session;
       const key = session.cwd?.toLowerCase() ?? '';
       const cwd = spelling.get(key) ?? session.cwd;
-      // Chats in the temp folder are leftovers of tests and scripts.
-      if (!cwd || isInside(cwd, tmpdir())) return [];
+      if (!cwd || isLeftOut(cwd)) return [];
       if (!firstPrompt && !customTitle) return [];
-      if (TICKET_COPY.test(cwd)) return [];
       spelling.set(key, cwd);
       return [
         {
@@ -63,14 +80,31 @@ export const createHistory = () => {
         },
       ];
     });
+    const others = Object.entries(talks).flatMap(([id, talk]) => {
+      const { title, start, lastUse } = talk;
+      if (isLeftOut(talk.project)) return [];
+      const project = spelling.get(talk.project.toLowerCase()) ?? talk.project;
+      return [
+        {
+          ...{ id, title, first: title, project },
+          projectName: basename(project) || project,
+          startedAt: Date.parse(start),
+          lastUsed: Date.parse(lastUse),
+        },
+      ];
+    });
+    return [...chats, ...others].toSorted((a, b) => b.lastUsed - a.lastUsed);
   };
 
   const findTitle = async (id: string, project: string) => {
+    if (await findTalk(id)) return;
     const session = await getSessionInfo(id, { dir: project });
     return session?.customTitle && titleOf(session);
   };
 
+  /** Only what Claude Code saved. Nobody else adds to a chat of Antigravity. */
   const findFile = async (id: string) => {
+    if (await findTalk(id)) return;
     const file = `${id}.jsonl`;
     const all = await readdir(SAVED_CHATS).catch(() => []);
     const folders = all.filter((each) =>
@@ -81,7 +115,14 @@ export const createHistory = () => {
     return folder && join(SAVED_CHATS, folder, file);
   };
 
-  const findEnd = async (id: string) => {
+  /** With a maker it only looks there, as one can't go on in a chat of the other. */
+  const findEnd = async (id: string, maker?: Maker): Promise<number> => {
+    const talk = maker === 'claude' ? undefined : await findTalk(id);
+    if (talk) {
+      const saved = await stat(talk.transcript).catch(() => null);
+      return saved?.size ?? 0;
+    }
+    if (maker === 'antigravity') return 0;
     const file = await findFile(id);
     return file ? (await stat(file)).size : 0;
   };
@@ -99,7 +140,8 @@ export const createHistory = () => {
 
   const readSaid = async (chatId: string): Promise<SpokenSchema> => {
     try {
-      const lines = await readAll(chatId);
+      const talk = await findTalk(chatId);
+      const lines = talk ? await readTalk(talk) : await readAll(chatId);
       return { chatId, missing: !lines.length, lines: readSpoken(lines) };
     } catch (error) {
       console.error(error);
@@ -113,17 +155,31 @@ export const createHistory = () => {
     return { items, last: lines.at(-1)?.uuid };
   };
 
-  const read = async (id: string): Promise<ChatState> => {
+  const readSaved = async (id: string) => {
+    const talk = await findTalk(id);
+    if (talk) {
+      const { project, title } = talk;
+      const messages = (await readTalk(talk)).flatMap(toMessages);
+      const items = readMessages(messages, project);
+      return { maker: 'antigravity' as const, project, title, items };
+    }
     const session = await getSessionInfo(id);
     if (!session?.cwd) throw new Error('This chat could not be found.');
     const project = session.cwd;
     const messages = await getSessionMessages(id, { dir: project });
     const all = addOthers(messages, await readAll(id));
     const items = readMessages(all, project);
+    const title = titleOf(session);
+    return { maker: 'claude' as const, project, title, items };
+  };
+
+  const read = async (id: string): Promise<ChatState> => {
+    const { maker, project, title, items } = await readSaved(id);
     return {
       id,
+      maker,
       project,
-      title: titleOf(session),
+      title,
       items: items.map((item) =>
         item.kind === 'step' && item.state === 'running'
           ? { ...item, state: 'stopped' }

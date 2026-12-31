@@ -1,9 +1,12 @@
 import { Script } from './components/Script/Script';
+import { VscodeLogo } from './components/VscodeLogo/VscodeLogo';
 
 import { Picker } from '~/components/Picker/Picker';
 import { Problem } from '~/components/Problem/Problem';
 import {
+  useBranchQuery,
   useJobsQuery,
+  useOpenInVscode,
   useScriptsQuery,
   useStartJob,
   useStopJob,
@@ -22,6 +25,7 @@ export const JobSide = ({ project, onSelect }: Props) => {
   const { data: jobs = [] } = useJobsQuery();
   const start = useStartJob();
   const stop = useStopJob();
+  const vscode = useOpenInVscode();
   const [stored, setFolder] = useStored<string>(`office-folder-${project}`);
   useFocusBack(start.isPending || stop.isPending);
 
@@ -29,35 +33,67 @@ export const JobSide = ({ project, onSelect }: Props) => {
   const open = folders?.find(({ folder }) => folder === stored) ?? usual;
   const folder = open?.folder ?? '';
   const scripts = open?.scripts ?? [];
+  const branch = useBranchQuery(project, open?.folder);
+  const nameIt = (path: string) => path || nameFolder(project);
 
-  const run = (command: string) =>
+  const run = (command: string) => {
+    vscode.reset();
     start.mutate(
       { project, folder, command },
       { onSuccess: ({ id }) => onSelect(id) }
     );
-  const error = start.error ?? stop.error;
+  };
+  const end = (id: string) => {
+    vscode.reset();
+    stop.mutate(id);
+  };
+  const error = vscode.error ?? start.error ?? stop.error;
 
   return (
     <section className='setup-side job-side' aria-label='Start a script'>
-      {folders && folders.length > 1 && (
+      {folders && (
         <div className='field across'>
           <span>Folder</span>
-          <Picker
-            label='Folder'
-            opens='up'
-            value={folder}
-            options={folders.map((each) => {
-              const { length } = each.scripts;
-              return {
-                value: each.folder,
-                name: each.folder || nameFolder(project),
-                about: length
-                  ? `${length} script${length === 1 ? '' : 's'}`
-                  : 'No scripts',
-              };
-            })}
-            onChange={setFolder}
-          />
+          <div className='job-folder'>
+            {folders.length > 1 ? (
+              <Picker
+                label='Folder'
+                opens='up'
+                value={folder}
+                options={folders.map((each) => {
+                  const { length } = each.scripts;
+                  return {
+                    value: each.folder,
+                    name: nameIt(each.folder),
+                    about: length
+                      ? `${length} script${length === 1 ? '' : 's'}`
+                      : 'No scripts',
+                  };
+                })}
+                onChange={setFolder}
+              />
+            ) : (
+              <b title={nameIt(folder)}>{nameIt(folder)}</b>
+            )}
+            <button
+              type='button'
+              className='button line vscode'
+              aria-label='Open in VS Code'
+              title='Open in VS Code'
+              onClick={() =>
+                vscode.isPending || vscode.mutate({ project, folder })
+              }
+            >
+              <VscodeLogo />
+            </button>
+          </div>
+          {branch.data && !branch.isError && (
+            <small>
+              {branch.data === '(detached)'
+                ? 'Not on a branch'
+                : `On branch ${branch.data}`}
+            </small>
+          )}
         </div>
       )}
       {error && <Problem text='That did not work.' error={error} />}
@@ -91,9 +127,7 @@ export const JobSide = ({ project, onSelect }: Props) => {
                 does={does}
                 isRunning={Boolean(running)}
                 isDisabled={running ? stop.isPending : start.isPending}
-                onClick={() =>
-                  running ? stop.mutate(running.id) : run(command)
-                }
+                onClick={() => (running ? end(running.id) : run(command))}
               />
             );
           })}

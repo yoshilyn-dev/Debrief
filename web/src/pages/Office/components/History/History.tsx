@@ -71,7 +71,7 @@ export const History = ({ hidden, selected, onOpen }: Props) => {
         <p>
           {chats.length
             ? 'No chat matches that. Try another word or another project.'
-            : 'Your chats will be here once you have talked to Claude.'}
+            : 'Your chats will be here once you have started one.'}
         </p>
       )}
       {found.length > 0 && (

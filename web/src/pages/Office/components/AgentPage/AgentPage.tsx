@@ -8,6 +8,7 @@ import { AgentRules } from './components/AgentRules/AgentRules';
 import { AgentWork } from './components/AgentWork/AgentWork';
 import { Ticks } from './components/Ticks/Ticks';
 
+import { BackBar } from '~/components/BackBar/BackBar';
 import { Mascot } from '~/components/Mascot/Mascot';
 import { Problem } from '~/components/Problem/Problem';
 import { Tabs } from '~/components/Tabs/Tabs';
@@ -84,14 +85,7 @@ export const AgentPage = ({
   return (
     <section className='board-page setup agent-page' aria-label='Agent'>
       <header className='agent-head'>
-        <button
-          ref={back}
-          type='button'
-          className='button line'
-          onClick={onBack}
-        >
-          ← Team
-        </button>
+        <BackBar ref={back} to='Team' onBack={onBack} />
         {setup && agent && (
           <>
             <Mascot name={chooseMascot(agent.name, setup.flow)} scale={1.5} />

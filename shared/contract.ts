@@ -13,6 +13,7 @@ import {
   slugSchema,
 } from './board';
 import { EFFORTS } from './efforts';
+import type { Maker } from './makers';
 
 export const effortSchema = z.enum(EFFORTS);
 export type EffortSchema = z.infer<typeof effortSchema>;
@@ -28,6 +29,7 @@ const MAX_IMAGE = 7_000_000;
 
 const pathSchema = z.string().min(1).max(1000);
 const chatIdSchema = z.uuid();
+const commitSchema = z.string().regex(/^[0-9a-f]{40}$/);
 const imageSchema = z.object({
   type: z.enum(IMAGE_TYPES),
   data: z.string().min(1).max(MAX_IMAGE),
@@ -47,6 +49,10 @@ const messageSchema = howSchema.extend({
 });
 
 const projectSchema = z.object({ project: pathSchema });
+const folderPayloadSchema = projectSchema.extend({
+  /** Seen from the project. Empty is the project itself. */
+  folder: z.string().max(500),
+});
 const ticketPayloadSchema = projectSchema.extend({
   ticket: z.number().int().positive(),
 });
@@ -155,6 +161,8 @@ export type AgentVersionSchema = z.infer<typeof agentVersionSchema>;
 
 const ownAgentSchema = projectSchema.extend({ name: agentNameSchema });
 const archivedIdSchema = projectSchema.extend({ id: z.uuid() });
+const oldSetupIdSchema = projectSchema.extend({ id: z.uuid() });
+const branchSchema = z.string().trim().min(1).max(200);
 const trialTextSchema = z.string().trim().min(1).max(200_000);
 
 const ruleSchema = z.object({
@@ -185,6 +193,10 @@ export const requestSchemas = {
   account: z.undefined(),
   signIn: z.undefined(),
   models: z.undefined(),
+  antigravity: z.undefined(),
+  turnAntigravity: z.object({ on: z.boolean() }),
+  /** Null is what Claude Code uses. */
+  setUsualModel: z.object({ model: z.string().min(1).max(100).nullable() }),
 
   listProjects: z.undefined(),
   addProject: z.undefined(),
@@ -252,6 +264,67 @@ export const requestSchemas = {
   keepAgentVersion: ownAgentSchema.extend({ text: z.string() }),
   startTeam: projectSchema,
 
+  /** Newest first. */
+  listOldSetups: projectSchema,
+  /** One that is the same is not kept twice, but it gets the name. */
+  keepSetup: projectSchema.extend({
+    name: z.string().trim().max(60).optional(),
+  }),
+  /** What going back to it would do. */
+  readOldSetup: oldSetupIdSchema,
+  /** Keeps the setup of now first. Not while a ticket is worked on. */
+  restoreOldSetup: oldSetupIdSchema,
+  /** Only one with a name. */
+  deleteOldSetup: oldSetupIdSchema,
+
+  /** What is in a repo, before you link it. */
+  lookAtRepo: z.object({ url: linkSchema }),
+  /** Also changes the link there is. A new branch does not have to exist. */
+  linkSetupRepo: projectSchema.extend({
+    url: linkSchema,
+    branch: branchSchema,
+    shared: branchSchema.nullable(),
+  }),
+  unlinkSetupRepo: projectSchema,
+  /** Never goes online. */
+  readSetupRepo: projectSchema,
+  /** Goes online at most once an hour, unless you `asked` for it. */
+  checkSetupRepo: projectSchema.extend({ asked: z.boolean().optional() }),
+  readSetupItem: projectSchema.extend({ id: pathSchema }),
+  /** `commit` and `mine` are what you looked at. */
+  sendSetup: projectSchema.extend({
+    ids: z.array(pathSchema).min(1),
+    /** What the same click takes over after this. Checked before sending. */
+    alsoTake: z.array(pathSchema),
+    message: z.string().trim().min(1).max(5000),
+    commit: commitSchema.nullable(),
+    mine: z.string().max(100),
+    agreed: z.boolean().optional(),
+  }),
+  /** Keeps the setup of now first. Not while a ticket is worked on. */
+  takeSetup: projectSchema.extend({
+    ids: z.array(pathSchema).min(1),
+    commit: commitSchema,
+    mine: z.string().max(100),
+  }),
+  /** Never goes online. */
+  readFromShared: projectSchema,
+  bringFromShared: projectSchema.extend({
+    /** For every part that `readFromShared` gave, by its id. */
+    choices: z.record(pathSchema, z.enum(['bring', 'keep'])),
+    message: z.string().trim().min(1).max(5000),
+    commit: commitSchema,
+    sharedCommit: commitSchema,
+    agreed: z.boolean().optional(),
+  }),
+  /** Makes the branch `name` as a copy of `from`, and links to it. */
+  startSetupBranch: projectSchema.extend({
+    url: linkSchema,
+    name: branchSchema,
+    from: branchSchema,
+    shared: branchSchema.nullable(),
+  }),
+
   listSkills: projectSchema,
   readSkill: skillPayloadSchema,
   /** `createSkills` checks the rest, and says in plain words what is wrong. */
@@ -295,7 +368,7 @@ export const requestSchemas = {
   /** Adds the commit that `readOnline` showed, also when there is a newer one. */
   addOnline: projectSchema.extend({
     url: linkSchema,
-    commit: z.string().regex(/^[0-9a-f]{40}$/),
+    commit: commitSchema,
   }),
   /** Asks GitHub at most once an hour, unless you `asked` for it. */
   checkUpdates: projectSchema.extend({ asked: z.boolean().optional() }),
@@ -343,9 +416,7 @@ export const requestSchemas = {
 
   listScripts: projectSchema,
   listJobs: z.undefined(),
-  startJob: projectSchema.extend({
-    /** Seen from the project. Empty is the project itself. */
-    folder: z.string().max(500),
+  startJob: folderPayloadSchema.extend({
     command: z.string().trim().min(1).max(5000),
   }),
   stopJob: jobIdSchema,
@@ -358,7 +429,8 @@ export const requestSchemas = {
   readTerminal: projectSchema,
   stopTerminal: projectSchema,
   restartTerminal: projectSchema,
-  openInVscode: projectSchema,
+  openInVscode: folderPayloadSchema,
+  readBranch: folderPayloadSchema,
 
   usage: z.undefined(),
 
@@ -388,6 +460,7 @@ export type ModelSchema = {
   name: string;
   about: string;
   efforts: EffortSchema[];
+  maker: Maker;
 };
 
 export type ProjectSchema = {
@@ -450,6 +523,113 @@ export type ArchivedAgentSchema = {
   mascot: string;
   /** When it was archived, in ms. */
   at: number;
+};
+
+export type OldSetupSchema = {
+  id: string;
+  /** When it was kept last, in ms. */
+  at: number;
+  /** Empty when there is none. */
+  name: string;
+  /** Ready to show, like `Before archiving Backend`. */
+  why: string;
+};
+
+export const visibilitySchema = z.enum(['public', 'private', 'unknown']);
+export type VisibilitySchema = z.infer<typeof visibilitySchema>;
+
+export type RepoLookSchema = {
+  url: string;
+  /** `none` has branches, but none with a setup. */
+  kind: 'empty' | 'setups' | 'none';
+  visibility: VisibilitySchema;
+  /** The default branch, also when it has no setup. */
+  main: string | null;
+  /** Only the ones with a setup. */
+  branches: { name: string; agents: number }[];
+};
+
+export type SetupPartSchema = {
+  /** The path, or the folder for a skill and the hooks. */
+  id: string;
+  kind:
+    | 'agent'
+    | 'rule'
+    | 'skill'
+    | 'workflows'
+    | 'hooks'
+    | 'settings'
+    | 'agents'
+    | 'claude';
+  name: string;
+  /** Who changed it since both were the same. */
+  state: 'mine' | 'theirs' | 'both';
+  here: boolean;
+  there: boolean;
+  /** Another text as soon as either side changes. Only to compare. */
+  seen: string;
+  /**
+   * What is new or changed in the repo and can run commands here, each in a
+   * full sentence.
+   */
+  risks: string[];
+};
+
+export type SetupRepoSchema = {
+  url: string;
+  branch: string;
+  shared: string | null;
+  visibility: VisibilitySchema;
+  /** The last look that worked, in ms. */
+  lookedAt: number;
+  /** Why the last look did not work, ready to show. Empty when all is well. */
+  problem: string;
+  /** The commit you look at. Null until the branch exists. */
+  commit: string | null;
+  /** Stands for the whole setup in this project. Only to compare. */
+  mine: string;
+  /** You have to say yes before sending, as others may read it. */
+  mustAgree: boolean;
+  /** The branch has nothing of a setup, or does not exist yet. */
+  isEmpty: boolean;
+  /** Only what differs. */
+  parts: SetupPartSchema[];
+  /** How many parts the shared branch has for yours. 0 without news. */
+  news: number;
+  /**
+   * Why the shared branch could not be looked at or compared, ready to show.
+   * Empty when all is well.
+   */
+  sharedProblem: string;
+};
+
+/** `here` is your branch, and `there` is the shared one. */
+export type SharedPartSchema = Pick<
+  SetupPartSchema,
+  'id' | 'kind' | 'name' | 'here' | 'there' | 'risks'
+> & {
+  /**
+   * Both sides changed the same, so you have to choose. Always true without a
+   * common commit.
+   */
+  clashes: boolean;
+  /** From the part in your branch to what it becomes when you bring it in. */
+  changes: SkillUpdateSchema['changes'];
+};
+
+export type SharedNewsSchema = {
+  /** What you look at: your branch, and the shared one. */
+  commit: string;
+  sharedCommit: string;
+  /** False without a common commit. Nothing is combined then. */
+  isRelated: boolean;
+  parts: SharedPartSchema[];
+};
+
+export type SetupItemSchema = {
+  state: 'same' | SetupPartSchema['state'];
+  /** With `mine` from the repo to this project, and else the other way. */
+  changes: SkillUpdateSchema['changes'];
 };
 
 export type SkillScope = z.infer<typeof skillPayloadSchema>['scope'];
@@ -584,6 +764,8 @@ export type RunningWith = { model: string; effort: EffortSchema | null };
 
 export type ChatState = {
   id: string;
+  /** Set when the chat starts, and never changes. */
+  maker: Maker;
   project: string;
   title: string;
   items: ChatItem[];
@@ -613,7 +795,18 @@ export type RequestResult = {
   restart: null;
   account: { plan: string | null };
   signIn: { plan: string | null };
-  models: { models: ModelSchema[]; start: HowSchema };
+  models: {
+    models: ModelSchema[];
+    start: HowSchema;
+    /** Where each maker starts. Null when it has no models now. */
+    starts: { claude: HowSchema; antigravity: HowSchema | null };
+    /** The default you chose. Null is what Claude Code uses. */
+    usual: string | null;
+  };
+  /** The problem is ready to show, and empty when all is well. */
+  antigravity: { on: boolean; problem: string };
+  turnAntigravity: null;
+  setUsualModel: null;
   listProjects: ProjectSchema[];
   addProject: ProjectSchema | null;
   removeProject: null;
@@ -650,6 +843,32 @@ export type RequestResult = {
   listAgentVersions: AgentVersionSchema[];
   keepAgentVersion: null;
   startTeam: null;
+  listOldSetups: OldSetupSchema[];
+  keepSetup: null;
+  /** From now to the old setup. Empty when they are the same. */
+  readOldSetup: Pick<SkillUpdateSchema, 'changes'>;
+  restoreOldSetup: null;
+  deleteOldSetup: null;
+  lookAtRepo: RepoLookSchema;
+  linkSetupRepo: null;
+  unlinkSetupRepo: null;
+  /** Null without a link. */
+  readSetupRepo: SetupRepoSchema | null;
+  checkSetupRepo: SetupRepoSchema | null;
+  readSetupItem: SetupItemSchema;
+  /**
+   * `sent: false`: nothing was sent, and nothing may be taken over in the same
+   * click. After an error, only the sending did not work.
+   */
+  sendSetup: { sent: true; commit: string } | { sent: false; why: string };
+  takeSetup: null;
+  /** Null without news. */
+  readFromShared: SharedNewsSchema | null;
+  /** `sent: false`: nothing was sent. */
+  bringFromShared:
+    | { sent: true; commit: string }
+    | { sent: false; why: string };
+  startSetupBranch: null;
   listSkills: SkillSchema[];
   readSkill: SkillDetailSchema;
   createSkill: null;
@@ -708,6 +927,8 @@ export type RequestResult = {
   stopTerminal: null;
   restartTerminal: null;
   openInVscode: null;
+  /** Empty without git, and `(detached)` when git is not on a branch. */
+  readBranch: string | null;
   usage: UsageSchema;
   notices: { on: boolean };
   setNotices: null;

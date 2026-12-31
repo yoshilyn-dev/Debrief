@@ -6,7 +6,7 @@ import {
   useState,
 } from 'react';
 
-import { useDraft } from '../../../Chat/hooks/useDraft';
+import { changeDraft, useDraft } from '../../../Chat/hooks/useDraft';
 import { AskSwarm } from '../AskSwarm/AskSwarm';
 import { HowPicker } from '../HowPicker/HowPicker';
 
@@ -43,6 +43,7 @@ import { EMPTY_DRAFT } from '~/utils/readDrafts';
 import { readSwarm } from '~/utils/readSwarm';
 import type { SetupSchema } from '~shared/board';
 import type { HowSchema } from '~shared/contract';
+import { findMaker, nameMaker } from '~shared/makers';
 import { nameAgent } from '~shared/nameAgent';
 
 type Props = {
@@ -91,6 +92,8 @@ export const Say = ({
 
   const models = useModelsQuery();
   const [lastHow] = useStored<HowSchema>('office-how');
+  const plainHow = models.data ? fitHow(lastHow, models.data) : lastHow;
+  const plainName = nameMaker(findMaker(plainHow?.model ?? ''));
   const ticketHow = models.data
     ? fitTicketHow(draft.ticketHow, models.data.models)
     : draft.ticketHow;
@@ -131,17 +134,20 @@ export const Say = ({
     } else if (request.kind === 'message') {
       const { ticket } = request;
       await messageTicket.mutateAsync({ project, ticket, text: words });
-    } else if (models.data) {
+    } else if (models.data && plainHow) {
       const agent = agents.find(({ name }) => name === to);
-      const how = fitHow(lastHow, models.data);
+      const { models: all, start } = models.data;
+      const how = to === CLAUDE ? plainHow : howOfAgent(agent, start, all);
       const { chatId } = await startChat.mutateAsync({
         project,
         text: words,
         images: [],
         plan: false,
-        ...howOfAgent(agent, how, models.data.models),
+        ...how,
         ...(to !== CLAUDE && { agent: to }),
       });
+      // Or the next message would go to the model you picked last.
+      changeDraft(chatId, { how });
       onChat(chatId);
     }
   };
@@ -215,13 +221,13 @@ export const Say = ({
     })),
     {
       value: CLAUDE,
-      name: 'Claude',
+      name: plainName,
       about: 'A plain chat, no ticket',
       icon: <MascotPicture name='claude' scale={1} />,
     },
   ];
 
-  const name = to === CLAUDE ? 'Claude' : nameAgent(to);
+  const name = to === CLAUDE ? plainName : nameAgent(to);
   const placeholder =
     request.kind === 'ticket'
       ? 'Say what you want. It becomes a ticket.'

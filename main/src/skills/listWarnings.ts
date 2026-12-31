@@ -25,11 +25,16 @@ export const isScript = ({ path, text }: File) =>
 
 export const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path);
 
-/** SKILL.md, and the part between its first two lines of dashes. */
+/** The part between the first two lines of dashes. */
+export const readHead = (text: string) => text.match(HEAD)?.[1] ?? '';
+
+/** SKILL.md, and its head. */
 export const readMain = (files: File[]) => {
   const main = files.find(({ path }) => /^skill\.md$/i.test(path))?.text ?? '';
-  const [, head = ''] = main.match(HEAD) ?? [];
-  return { head, tools: readFrontmatter(main)['allowed-tools'] ?? '' };
+  return {
+    head: readHead(main),
+    tools: readFrontmatter(main)['allowed-tools'] ?? '',
+  };
 };
 
 /** What this skill could do on your computer, each in a full sentence. */

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Feed } from '../Chat/components/Feed/Feed';
 import { LiveReply } from '../Chat/components/LiveReply/LiveReply';
 
+import { BackBar } from '~/components/BackBar/BackBar';
 import { Problem } from '~/components/Problem/Problem';
 import { useTicketQuery } from '~/hooks/queries/boardQueries';
 import { useChatQuery } from '~/hooks/queries/chatQueries';
@@ -44,10 +45,8 @@ export const RunChat = ({
   return (
     <section className='run-chat' aria-label={`What ${nameAgent(agent)} did`}>
       <header className='chat-head'>
+        <BackBar to='Comms' onBack={onBack} />
         <h2>{`What ${nameAgent(agent)} did`}</h2>
-        <button type='button' className='button line' onClick={onBack}>
-          Back to comms
-        </button>
         <p>
           {`Ticket ${id}${ticket ? `, ${ticket.title}` : ''}`}
           {isWorking && ' (working on it now)'}

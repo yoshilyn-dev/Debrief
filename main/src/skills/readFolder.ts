@@ -33,8 +33,18 @@ export const checkLimits = (files: SkillFileSchema[]) => {
   }
 };
 
+type Options = {
+  /** Throws when it is too much. Without it, the limits of a skill. */
+  check?: (files: SkillFileSchema[]) => void;
+  /** Names of folders to leave out, at any depth. */
+  skip?: string[];
+};
+
 /** Stops as soon as it is over the limits, so a huge folder is no problem. */
-export const readFolder = async (folder: string): Promise<Folder> => {
+export const readFolder = async (
+  folder: string,
+  { check = checkLimits, skip = [] }: Options = {}
+): Promise<Folder> => {
   const files: SkillFileSchema[] = [];
   const links: string[] = [];
   const walk = async (inside: string) => {
@@ -44,10 +54,11 @@ export const readFolder = async (folder: string): Promise<Folder> => {
     for (const entry of entries) {
       const path = inside ? `${inside}/${entry.name}` : entry.name;
       if (entry.isSymbolicLink()) links.push(path);
-      else if (entry.isDirectory()) await walk(path);
-      else {
+      else if (entry.isDirectory()) {
+        if (!skip.includes(entry.name)) await walk(path);
+      } else {
         files.push({ path, size: (await lstat(join(folder, path))).size });
-        checkLimits(files);
+        check(files);
       }
     }
   };

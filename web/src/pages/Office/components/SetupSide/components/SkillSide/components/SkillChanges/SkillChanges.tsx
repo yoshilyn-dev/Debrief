@@ -6,9 +6,12 @@ import type { SkillUpdateSchema } from '~shared/contract';
 const KINDS = { added: 'New', changed: 'Changed', removed: 'Gone' };
 const MARKS = { same: ' ', gone: '−', new: '+' };
 
-type ChangeProps = { change: SkillUpdateSchema['changes'][number] };
+type ChangeProps = {
+  change: SkillUpdateSchema['changes'][number];
+  kinds: typeof KINDS;
+};
 
-const SkillChange = ({ change }: ChangeProps) => {
+const SkillChange = ({ change, kinds }: ChangeProps) => {
   const { path, kind, before, after } = change;
   const isText = (kind === 'removed' ? before : after) !== null;
   const parts = useMemo(
@@ -20,7 +23,7 @@ const SkillChange = ({ change }: ChangeProps) => {
     <li className='file'>
       <p>
         <code>{path}</code>
-        <small>{KINDS[kind]}</small>
+        <small>{kinds[kind]}</small>
       </p>
       {!isText && (
         <small>It is big or not plain text, so it is not shown.</small>
@@ -49,13 +52,17 @@ const SkillChange = ({ change }: ChangeProps) => {
   );
 };
 
-type Props = { changes: SkillUpdateSchema['changes'] };
+type Props = {
+  changes: SkillUpdateSchema['changes'];
+  /** What each kind of change is called. */
+  kinds?: typeof KINDS;
+};
 
 /** Always plain text: a skill can come from somebody else. */
-export const SkillChanges = ({ changes }: Props) => (
+export const SkillChanges = ({ changes, kinds = KINDS }: Props) => (
   <ul className='skill-files'>
     {changes.map((change) => (
-      <SkillChange key={change.path} change={change} />
+      <SkillChange key={change.path} change={change} kinds={kinds} />
     ))}
   </ul>
 );

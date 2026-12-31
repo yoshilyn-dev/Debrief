@@ -2,6 +2,7 @@ import { EffortBar } from '~/components/EffortBar/EffortBar';
 import { Picker } from '~/components/Picker/Picker';
 import { describeTicketHow } from '~/utils/describeTicketHow';
 import { fitTicketHow, type TicketHow } from '~/utils/fitTicketHow';
+import { listModelOptions } from '~/utils/listModelOptions';
 import type { ModelSchema } from '~shared/contract';
 import { EFFORTS } from '~shared/efforts';
 
@@ -35,7 +36,7 @@ export const HowPicker = ({ how, models, onChange }: Props) => {
           name: 'Each agent’s own',
           about: 'The model and effort from Setup',
         },
-        ...models.map(({ id, name, about }) => ({ value: id, name, about })),
+        ...listModelOptions(models),
       ]}
       onChange={(next) =>
         onChange(
