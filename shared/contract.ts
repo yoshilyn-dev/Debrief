@@ -42,10 +42,11 @@ const howSchema = z.object({
 });
 export type HowSchema = z.infer<typeof howSchema>;
 
-const messageSchema = howSchema.extend({
+/** Without a model, effort or plan, an open chat keeps its own. */
+const messageSchema = howSchema.partial().extend({
   text: z.string().max(200_000),
   images: z.array(imageSchema).max(8),
-  plan: z.boolean(),
+  plan: z.boolean().optional(),
 });
 
 const projectSchema = z.object({ project: pathSchema });
@@ -198,7 +199,8 @@ export const requestSchemas = {
   connect: makerSchema,
   /** Fine when nothing is waiting. */
   cancelConnect: makerSchema,
-  models: z.undefined(),
+  /** Not fresh can have the last list of Google that was saved. */
+  models: z.object({ fresh: z.boolean() }),
   antigravity: z.undefined(),
   turnAntigravity: z.object({ on: z.boolean() }),
   /** Null is what Claude Code uses. */
@@ -439,6 +441,7 @@ export const requestSchemas = {
   readBranch: folderPayloadSchema,
 
   usage: z.undefined(),
+  usageLimits: makerSchema,
 
   notices: z.undefined(),
   setNotices: z.object({ on: z.boolean() }),
@@ -717,15 +720,9 @@ type SpanSchema = {
   /** Null when no time is given. */
   until: number | null;
 };
-type LimitsSchema = { five: SpanSchema | null; week: SpanSchema | null };
+export type LimitsSchema = { five: SpanSchema | null; week: SpanSchema | null };
 
 export type UsageSchema = {
-  limits: {
-    /** Null when Claude is not connected. */
-    claude: LimitsSchema | null;
-    /** Null when Gemini is off or not signed in. */
-    gemini: LimitsSchema | 'failed' | null;
-  };
   /** 30 local days, today last. The day is written as 2026-12-25. */
   days: {
     day: string;
@@ -953,6 +950,8 @@ export type RequestResult = {
   /** Empty without git, and `(detached)` when git is not on a branch. */
   readBranch: string | null;
   usage: UsageSchema;
+  /** Null when this maker is off or not connected. */
+  usageLimits: { limits: LimitsSchema | 'failed' | null };
   notices: { on: boolean };
   setNotices: null;
   remote: RemoteSchema;

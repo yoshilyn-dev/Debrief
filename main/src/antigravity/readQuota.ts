@@ -2,9 +2,7 @@ import { z } from 'zod';
 
 import { readJson } from './readJson';
 
-import type { UsageSchema } from '~shared/contract';
-
-type Limits = NonNullable<UsageSchema['limits']['claude']>;
+import type { LimitsSchema } from '~shared/contract';
 
 const NO_QUOTA = /no (account )?quota summary is available/i;
 
@@ -30,7 +28,7 @@ const quotaSchema = z.object({
 });
 
 /** Reads what `agy usage --json` prints. It has models of other companies too. */
-export const readQuota = (printed: string): Limits => {
+export const readQuota = (printed: string): LimitsSchema => {
   if (NO_QUOTA.test(printed)) return { five: null, week: null };
   const quota = readJson(quotaSchema, printed);
   if (!quota) throw new Error('agy could not say what is left of your plan.');

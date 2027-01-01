@@ -37,6 +37,8 @@ const client = new QueryClient({
     queries: {
       retry: false,
       networkMode: 'always',
+      // A page you saw before shows its last content, and refreshes behind it.
+      gcTime: Infinity,
     },
     mutations: { networkMode: 'always' },
   },

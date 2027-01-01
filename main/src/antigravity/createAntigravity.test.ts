@@ -61,6 +61,7 @@ beforeEach(() => {
   mkdirSync(join(folder, '.claude'), { recursive: true });
 });
 afterEach(() => {
+  vi.useRealTimers();
   for (const close of closes) close();
   closes = [];
 });
@@ -285,7 +286,7 @@ it('stops when you say so, and after too many turns', async () => {
 
 it('turns on and off, and keeps the default', async () => {
   const makers = await start();
-  expect((await makers.models()).models).toEqual(own.models);
+  expect((await makers.models({ fresh: false })).models).toEqual(own.models);
   const { ask } = open(makers);
   expect((await ask([])).at(-1)).toMatchObject({
     errors: ['Turn on Antigravity in Setup first.'],
@@ -296,7 +297,7 @@ it('turns on and off, and keeps the default', async () => {
   expect(existsSync(join(plugin, 'plugin.json'))).toBe(true);
   const again = await start();
   expect(await again.antigravity()).toEqual({ on: true, problem: '' });
-  expect(await again.models()).toMatchObject({
+  expect(await again.models({ fresh: false })).toMatchObject({
     start: { model: MODEL, effort: 'medium' },
     starts: { claude: own.start, antigravity: { model: MODEL } },
     usual: MODEL,
@@ -306,7 +307,7 @@ it('turns on and off, and keeps the default', async () => {
   await again.turnAntigravity(false);
   expect(existsSync(plugin)).toBe(false);
   expect(await again.findUsual()).toBeNull();
-  expect(await again.models()).toEqual({
+  expect(await again.models({ fresh: false })).toEqual({
     ...own,
     starts: { claude: own.start, antigravity: null },
     usual: MODEL,
@@ -320,7 +321,7 @@ it('stays off and says what to do when there are no models', async () => {
   );
   expect(await makers.antigravity()).toEqual({ on: false, problem: '' });
   expect(existsSync(plugin)).toBe(false);
-  expect((await makers.models()).models).toEqual(own.models);
+  expect((await makers.models({ fresh: false })).models).toEqual(own.models);
 });
 
 const beside = (name: string) => join(plugin, '..', name);
@@ -452,4 +453,108 @@ it('asks for the limits only when it is on and signed in', async () => {
     ...{ five: null, week: { used: 25, until: null } },
   });
   expect(listCalls().at(-1)).toBe('--no-server usage --json');
+});
+
+const countRuns = () =>
+  existsSync(beside('model-runs'))
+    ? readFileSync(beside('model-runs'), 'utf8').trim().split('\n').length
+    : 0;
+const giveModels = (...names: string[]) =>
+  writeFileSync(
+    beside('models'),
+    names.map((name) => `some-id\t${name}\n`).join('')
+  );
+const readSaved = () =>
+  JSON.parse(readFileSync(join(folder, 'antigravity.json'), 'utf8'));
+const listNames = async (makers: Makers, fresh: boolean) =>
+  (await makers.models({ fresh })).models.map(({ name }) => name);
+const FAKES = ['Fake 1 (High)', 'Fake 1 (Low)'];
+
+/** As an older Debrief left it. */
+const writeOld = () => {
+  const chat = { conversation: 'talk', transcript: '', project: folder };
+  const about = { title: 'Old', model: MODEL, start: '', lastUse: '' };
+  const old = {
+    ...{ on: true, usual: MODEL },
+    chats: { [CHAT]: { ...chat, ...about } },
+  };
+  writeFileSync(join(folder, 'antigravity.json'), JSON.stringify(old));
+  return old;
+};
+
+it('gives the saved list at once, without agy', async () => {
+  await startOn();
+  const makers = await start();
+  const before = countRuns();
+  expect(await listNames(makers, false)).toEqual(['Sonnet', ...FAKES]);
+  expect(countRuns()).toBe(before);
+});
+
+it('opens an old file, waits for the first list and saves it', async () => {
+  const old = writeOld();
+  const makers = await start();
+  giveModels();
+  expect(await listNames(makers, false)).toEqual(['Sonnet']);
+  expect(readSaved()).toEqual(old);
+
+  giveModels(...FAKES);
+  expect(await listNames(makers, false)).toEqual(['Sonnet', ...FAKES]);
+  expect(readSaved()).toEqual({ ...old, models: FAKES });
+});
+
+it('saves a new list, and keeps the last one when agy fails', async () => {
+  const makers = await startOn();
+  giveModels('Fake 2');
+  expect(await listNames(makers, true)).toEqual(['Sonnet', 'Fake 2']);
+  expect(readSaved().models).toEqual(['Fake 2']);
+
+  giveModels();
+  expect(await listNames(makers, true)).toEqual(['Sonnet']);
+  expect(readSaved().models).toEqual(['Fake 2']);
+  expect(await listNames(makers, false)).toEqual(['Sonnet', 'Fake 2']);
+});
+
+it('asks agy again for Setup after 5 minutes, or when you turn it on', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  writeOld();
+  const makers = await start();
+  const fine = { on: true, problem: '' };
+  giveModels();
+  const { problem } = await makers.antigravity();
+  expect(problem).toContain('gave no models');
+
+  giveModels(...FAKES);
+  // The one that failed does not count.
+  expect(await makers.antigravity()).toEqual(fine);
+  expect(await makers.antigravity()).toEqual(fine);
+  expect(countRuns()).toBe(2);
+  vi.setSystemTime(Date.now() + 5 * 60_000);
+  expect(await makers.antigravity()).toEqual(fine);
+  expect(countRuns()).toBe(3);
+
+  await makers.turnAntigravity(true);
+  expect(countRuns()).toBe(4);
+  expect(await makers.antigravity()).toEqual(fine);
+  expect(countRuns()).toBe(4);
+});
+
+it('starts agy once for requests at the same moment', async () => {
+  writeOld();
+  const makers = await start();
+  const [names, state] = await Promise.all([
+    listNames(makers, true),
+    makers.antigravity(),
+  ]);
+  expect(names).toEqual(['Sonnet', ...FAKES]);
+  expect(state).toEqual({ on: true, problem: '' });
+  expect(countRuns()).toBe(1);
+});
+
+it('forgets the list when you turn it off, also during a run', async () => {
+  const makers = await startOn();
+  expect(readSaved().models).toEqual(FAKES);
+  const asking = listNames(makers, true);
+  await makers.turnAntigravity(false);
+  expect(await asking).toEqual(['Sonnet']);
+  expect(readSaved()).toEqual({ on: false, usual: null, chats: {} });
 });

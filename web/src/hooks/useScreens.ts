@@ -5,7 +5,9 @@ import { openScreen } from '~/utils/openScreen';
 import type { TicketPayloadSchema } from '~shared/contract';
 
 /** What lies over the tabs. The back button of the phone takes one away. */
-export type Screen = TicketPayloadSchema & { kind: 'ticket' | 'changes' };
+export type Screen =
+  | (TicketPayloadSchema & { kind: 'ticket' | 'changes' })
+  | { kind: 'chat'; chatId: string };
 
 const read = (): Screen[] => history.state?.screens ?? [];
 

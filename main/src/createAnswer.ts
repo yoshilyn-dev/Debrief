@@ -1,16 +1,12 @@
-import { join } from 'node:path';
-
 import { z } from 'zod';
 
 import type { createAgents } from './agents/createAgents';
 import type { createArchive } from './agents/createArchive';
-import { GEMINI_FOLDER } from './antigravity/geminiFolder';
 import type { createBoards } from './board/createBoards';
 import type { createSetup } from './board/createSetup';
 import type { createAsks } from './chats/createAsks';
 import type { createChats } from './chats/createChats';
 import type { createHistory } from './chats/createHistory';
-import { CLAUDE_FOLDER } from './claude/claudeFolder';
 import type { createMakers } from './createMakers';
 import type { createNotices } from './createNotices';
 import type { createJobs } from './jobs/createJobs';
@@ -28,7 +24,7 @@ import type { createSetupRepos } from './setupRepos/createSetupRepos';
 import type { createOnline } from './skills/createOnline';
 import type { createSkills } from './skills/createSkills';
 import type { createSources } from './skills/createSources';
-import { createUsage } from './usage/createUsage';
+import type { createUsage } from './usage/createUsage';
 import type { createTranscriber } from './voice/createTranscriber';
 
 import {
@@ -74,6 +70,7 @@ type Props = {
   chooseFolder: () => Promise<string | null>;
   chooseSkillFolder: () => Promise<string | null>;
   remote: ReturnType<typeof createRemote>;
+  usage: ReturnType<typeof createUsage>;
 };
 
 const explain = (error: unknown) => {
@@ -114,15 +111,6 @@ export const createAnswer = (props: Props) => {
   };
   const setUp = (project: string, work: () => Promise<unknown>, why?: string) =>
     nothing(refreshAfter(project, work, why));
-  const readUsage = createUsage({
-    folder: join(CLAUDE_FOLDER, 'projects'),
-    askLimits: claude.usage,
-    gemini: {
-      folder: GEMINI_FOLDER,
-      listTalks: claude.listTalks,
-      askLimits: claude.geminiLimits,
-    },
-  });
   const handlers: Handlers = {
     appVersion: props.findVersion,
     restart: () => nothing(props.restart()),
@@ -429,7 +417,10 @@ export const createAnswer = (props: Props) => {
     stopTerminal: ({ project }) => nothing(terminals.stop(project)),
     restartTerminal: ({ project }) => nothing(terminals.restart(project)),
 
-    usage: () => readUsage(),
+    usage: () => props.usage.readTokens(),
+    usageLimits: async ({ maker }) => ({
+      limits: await props.usage.readLimits[maker](),
+    }),
 
     notices: () => ({ on: notices.isOn() }),
     setNotices: ({ on }) => nothing(notices.turn(on)),

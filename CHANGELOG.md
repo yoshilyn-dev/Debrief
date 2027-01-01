@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.0 (beta)
+
+### New
+
+- **The whole ticket on the board:** click a ticket, and a panel slides in with
+  all of it. The comms on the right stay as they are.
+- **Your chats on the phone:** read them, start a new one, send a message, and
+  answer when a chat waits for you.
+- **Routes on the phone:** choose the route of a new ticket in Live comms.
+
+### Better
+
+- **Gemini asks much less:** it goes on by itself, also with its own test
+  scripts. It still asks before it deletes, overwrites, stops, installs or sends
+  something, and when Debrief can't tell what a command does.
+- **Your board right away:** after a start, the board of your last project opens
+  at once. Folders in Linux no longer make the window freeze.
+- **The Usage page at once:** every number shows as soon as it is there. When you
+  come back, you see the last ones while new ones are read.
+- **Models and pages at once:** after a start, you can choose a Claude or Gemini
+  model right away. A page you saw before shows its last content while it is read
+  again, for as long as the app is open.
+
 ## 0.8.0 (beta)
 
 ### New

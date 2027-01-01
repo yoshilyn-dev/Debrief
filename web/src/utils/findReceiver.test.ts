@@ -45,9 +45,5 @@ describe('findReceiver', () => {
     expect(findReceiver({ kind: 'agent', name: 'backend' }, now, flow)).toBe(
       'backend'
     );
-    expect(findReceiver({ kind: 'ticket', id: 3 }, now, flow)).toBe('backend');
-    expect(findReceiver({ kind: 'ticket', id: 4 }, now, flow)).toBe(
-      'translator'
-    );
   });
 });

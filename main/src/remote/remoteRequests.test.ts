@@ -12,7 +12,11 @@ const ALLOWED: RequestName[] = [
   ...(['answerAsk', 'createTicket', 'messageTicket', 'passTicket'] as const),
   ...(['retryTicket', 'stopTicket', 'pauseBoard'] as const),
   ...(['continueBoard', 'mergeTicket', 'phoneLooking'] as const),
+  ...(['listChats', 'openChats', 'readChat', 'startChat'] as const),
+  ...(['sendMessage', 'stopChat'] as const),
 ];
+const MINE = { id: 'mine', project: 'c:/WORK/shop/' };
+const OTHER = { id: 'other', project: BLOG };
 const ASKS: Record<string, string> = { shop: SHOP, blog: BLOG };
 
 describe('createRemoteAnswer', () => {
@@ -25,17 +29,22 @@ describe('createRemoteAnswer', () => {
 
   beforeEach(() => {
     answer.mockReset().mockImplementation(async (name: RequestName) => ({
-      result: name === 'listBoards' ? [{ project: SHOP }] : null,
+      result:
+        name === 'listBoards' || name === 'listChats' || name === 'openChats'
+          ? [OTHER, MINE]
+          : null,
     }));
   });
 
   it('passes on exactly the requests on the list', async () => {
-    const payload = { project: SHOP, askId: 'shop', choice: 'once' };
+    const payload = {
+      ...{ project: SHOP, chatId: 'mine', askId: 'shop', choice: 'once' },
+    };
     for (const name of [...Object.keys(requestSchemas), 'toString', '']) {
       await ask(name, payload);
     }
-    const passed = answer.mock.calls.map(([name]) => name);
-    expect(passed.toSorted()).toEqual(ALLOWED.toSorted());
+    const passed = new Set(answer.mock.calls.map(([name]) => name));
+    expect([...passed].toSorted()).toEqual(ALLOWED.toSorted());
   });
 
   it.each(['remote', 'turnRemote', 'startPairing', 'removeDevice'])(
@@ -57,13 +66,14 @@ describe('createRemoteAnswer', () => {
     ...['listRuleVersions', 'keepRuleVersion', 'countRuleMatches'],
     ...['listMcpServers'],
     ...['antigravity', 'turnAntigravity', 'setUsualModel'],
-    ...['geminiAccount', 'connect', 'cancelConnect'],
+    ...['geminiAccount', 'connect', 'cancelConnect', 'usageLimits'],
     ...['archiveAgent', 'listArchivedAgents', 'restoreArchivedAgent'],
     ...['deleteArchivedAgent', 'startTrial', 'sendTrial', 'closeTrial'],
     ...['listOldSetups', 'keepSetup', 'readOldSetup', 'restoreOldSetup'],
     ...['deleteOldSetup', 'lookAtRepo', 'linkSetupRepo', 'unlinkSetupRepo'],
     ...['readSetupRepo', 'checkSetupRepo', 'readSetupItem', 'sendSetup'],
     ...['takeSetup', 'startSetupBranch', 'readFromShared', 'bringFromShared'],
+    ...['setChatModel', 'setChatPlan', 'listCommands', 'readReplay'],
   ])('never lets a phone use %s, also in a project you trust', async (name) => {
     expect(requestSchemas).toHaveProperty(name);
     const skill = { project: SHOP, scope: 'project', name: 'pixels' };
@@ -72,7 +82,9 @@ describe('createRemoteAnswer', () => {
     const texts = { maker, about: 'Hi', before: 'Hi', text: 'Hi' };
     const link = { url: 'https://github.com/a/b', branch: 'main' };
     const setup = { ...link, shared: null, id: 'AGENTS.md' };
-    const payload = { ...skill, ...rule, ...texts, ...setup };
+    const payload = {
+      ...{ ...skill, ...rule, ...texts, ...setup, chatId: 'mine' },
+    };
     expect(await ask(name, payload)).toHaveProperty('error');
     expect(answer).not.toHaveBeenCalled();
   });
@@ -115,11 +127,53 @@ describe('createRemoteAnswer', () => {
     expect(answer).toHaveBeenCalledTimes(2);
   });
 
-  it('refuses answers for a chat, or for a project you do not trust', async () => {
-    for (const askId of ['chat', 'blog']) {
-      const reply = await ask('answerAsk', { askId, choice: 'once' });
-      expect(reply).toHaveProperty('error');
-    }
+  it('refuses answers nobody waits for, or for a project you do not trust', async () => {
+    const say = (askId: string) => ask('answerAsk', { askId, choice: 'once' });
+    expect(await say('unknown')).toEqual({
+      error: { message: 'Nobody is waiting for this answer.' },
+    });
+    expect(await say('blog')).toEqual({
+      error: { message: 'Add this project on the computer and trust it.' },
+    });
     expect(answer).not.toHaveBeenCalled();
+  });
+
+  it.each(['listChats', 'openChats'])(
+    'only gives %s of projects you trust, in your spelling',
+    async (name) => {
+      const result = [{ ...MINE, project: SHOP }];
+      expect(await ask(name, undefined)).toEqual({ result });
+    }
+  );
+
+  it.each(['readChat', 'sendMessage', 'stopChat'])(
+    'refuses %s for a chat that is not in the list',
+    async (name) => {
+      for (const chatId of ['other', 'unknown']) {
+        expect(await ask(name, { chatId, text: 'Hi', images: [] })).toEqual({
+          error: { message: 'This chat is not available on your phone.' },
+        });
+      }
+      expect(await ask(name, undefined)).toHaveProperty('error');
+      expect(answer.mock.calls.every(([each]) => each === 'listChats')).toBe(
+        true
+      );
+    }
+  );
+
+  it('never lets a phone choose the model, plan or agent of a chat', async () => {
+    const words = { text: 'Hi', images: [] };
+    const how = { model: 'opus', effort: 'max', plan: false, agent: 'tester' };
+    await ask('sendMessage', { chatId: 'mine', ...words, ...how });
+    expect(answer).toHaveBeenLastCalledWith('sendMessage', {
+      ...{ chatId: 'mine', ...words },
+    });
+    await ask('startChat', { project: MINE.project, ...words, ...how });
+    expect(answer).toHaveBeenLastCalledWith('startChat', {
+      ...{ project: SHOP, ...words },
+    });
+    expect(await ask('startChat', { project: BLOG, ...words })).toEqual({
+      error: { message: 'Add this project on the computer and trust it.' },
+    });
   });
 });

@@ -30,7 +30,7 @@ import type { LoadedBoard } from '~/utils/addTickets';
 import { chooseMascot } from '~/utils/chooseMascot';
 import { chooseRequest } from '~/utils/chooseRequest';
 import { explainError } from '~/utils/explainError';
-import type { Selected } from '~/utils/filterSaid';
+import type { SelectedAgent } from '~/utils/filterSaid';
 import { CLAUDE, findReceiver } from '~/utils/findReceiver';
 import { findTicketOf } from '~/utils/findTicketOf';
 import { fitHow } from '~/utils/fitHow';
@@ -51,7 +51,7 @@ type Props = {
   project: string;
   board: LoadedBoard;
   setup: SetupSchema;
-  selected: Selected;
+  selected: SelectedAgent;
   hints: string[];
   input: RefObject<HTMLTextAreaElement>;
   onChat: (chatId: string) => void;
@@ -83,7 +83,7 @@ export const Say = ({
     setWay(null);
   }
   const to = picked && (text || picked.turn === turn) ? picked.to : usual;
-  const request = chooseRequest(to, selected, board, flow);
+  const request = chooseRequest(to, board, flow);
   const choices = request.kind === 'ticket' ? listChoices(flow) : [];
   const choice =
     choices.find(({ value }) => value === way) ??
@@ -120,9 +120,7 @@ export const Say = ({
   useHoldToTalk(speech.start, finishTalking);
 
   useEffect(() => {
-    if (selected?.kind === 'agent') {
-      input.current?.focus({ preventScroll: true });
-    }
+    if (selected) input.current?.focus({ preventScroll: true });
   }, [selected, input]);
 
   const rememberWay = () => {

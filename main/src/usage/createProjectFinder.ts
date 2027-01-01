@@ -1,13 +1,15 @@
-import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+
+import { isFarAway, isThere } from '../isThere';
 
 /** Agents work on a ticket in a copy inside the project. */
 const COPY = /[\\/]\.claude[\\/]worktrees[\\/].*$/i;
 
-const findProject = (cwd: string): string => {
+const findProject = async (cwd: string): Promise<string> => {
   const own = cwd.replace(COPY, '');
+  if (isFarAway(own)) return own;
   let folder = own;
-  while (!existsSync(join(folder, '.git'))) {
+  while (!(await isThere(join(folder, '.git')))) {
     const parent = dirname(folder);
     if (parent === folder) return own;
     folder = parent;
@@ -16,18 +18,18 @@ const findProject = (cwd: string): string => {
 };
 
 /** Claude moves around while it works, so a subfolder counts for its project. */
-export const createProjectFinder = () => {
-  const projects = new Map<string, string>();
+export const createProjectFinder = async (cwds: string[]) => {
+  const all = [...new Set(cwds)];
+  const found = await Promise.all(all.map(findProject));
   // Windows saves one folder with and without capitals. Keep one spelling.
   const spelling = new Map<string, string>();
+  const projects = new Map<string, string>();
+  for (const [index, project] of found.entries()) {
+    const key = project.toLowerCase();
+    const known = spelling.get(key) ?? project;
+    spelling.set(key, known);
+    projects.set(all[index] ?? project, known);
+  }
 
-  return (cwd: string): string => {
-    const known = projects.get(cwd);
-    if (known) return known;
-    const found = findProject(cwd);
-    const project = spelling.get(found.toLowerCase()) ?? found;
-    spelling.set(project.toLowerCase(), project);
-    projects.set(cwd, project);
-    return project;
-  };
+  return (cwd: string): string => projects.get(cwd) ?? cwd;
 };

@@ -342,6 +342,7 @@ export const createRemote = (props: Props) => {
     }),
     turn,
     tell: events.tell,
+    tellChat: events.tellChat,
     tellNews: (project: string, now: WholeBoard, before: WholeBoard | null) => {
       if (!address) return;
       const { isLooking } = events;

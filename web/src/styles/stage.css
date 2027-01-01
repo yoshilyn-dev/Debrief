@@ -77,6 +77,66 @@
     transform: translateY(14px);
   }
 }
+.board-view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.ticket-panel {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  right: 10px;
+  bottom: 10px;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: min(440px, 100% - 20px);
+  background: var(--paper);
+  border-radius: 12px;
+  box-shadow: 0 20px 50px #000;
+  color: var(--body);
+  outline: 0;
+  overflow: hidden;
+  animation: panel-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ticket-panel > .round {
+  position: absolute;
+  z-index: 2;
+  top: 11px;
+  right: 12px;
+  color: var(--ink);
+  outline-offset: -2px;
+}
+.ticket-details {
+  padding: 0 22px 22px;
+  overflow-y: auto;
+  scroll-padding-top: 68px;
+  scrollbar-color: var(--edge) transparent;
+  scrollbar-width: thin;
+}
+.ticket-title {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 60px;
+  padding-right: 36px;
+  background: var(--paper);
+}
+.ticket-title h2 {
+  margin-right: auto;
+  color: var(--ink);
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
 .stage {
   --pad: 26px;
   --gap: 14px;
@@ -492,9 +552,23 @@
     line-height: 24px;
   }
 }
+/* The open Run drawer lies over the board here, and would cover its end. */
+@media (max-width: 1000px) {
+  .middle:has(> .jobs.open) .ticket-panel {
+    bottom: calc(60vh - 48px);
+  }
+  /* Too low for a title that stays. */
+  .middle:has(> .jobs.open) .ticket-title {
+    position: static;
+  }
+  .middle:has(> .jobs.open) .ticket-panel > .round:not(:hover) {
+    background: var(--paper);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .limit-pop,
   .limit-card,
+  .ticket-panel,
   .pal.cheer .mascot,
   .ticket code::after {
     animation: none;

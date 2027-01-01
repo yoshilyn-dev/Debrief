@@ -2,9 +2,23 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, expect, it } from 'vitest';
+import { listSessions } from '@anthropic-ai/claude-agent-sdk';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { createHistory } from './createHistory';
+
+vi.mock('@anthropic-ai/claude-agent-sdk', async (load) => {
+  const real = await load<typeof import('@anthropic-ai/claude-agent-sdk')>();
+  return { ...real, listSessions: vi.fn(real.listSessions) };
+});
 
 const root = mkdtempSync(join(tmpdir(), 'office-history-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -63,5 +77,83 @@ it('finds a chat of Antigravity, but not for Claude', async () => {
   });
   expect(await history.readSaid(CHAT)).toMatchObject({
     ...{ chatId: CHAT, missing: false, lines: [{ text: 'Built.' }] },
+  });
+});
+
+describe('reading the list', () => {
+  const read = vi.mocked(listSessions);
+  const saved = (sessionId: string, lastModified = 1) => ({
+    ...{ sessionId, summary: sessionId, firstPrompt: 'Hello' },
+    ...{ cwd: 'D:\\shop', lastModified },
+  });
+  const started = {
+    ...{ id: 'new', title: 'New', first: 'New', project: 'D:\\shop' },
+    ...{ projectName: 'shop', startedAt: 5, lastUsed: 5 },
+  };
+  const create = () =>
+    createHistory({
+      findTalk: async () => undefined,
+      listTalks: async () => ({}),
+    });
+  const idsOf = async (list: ReturnType<ReturnType<typeof create>['list']>) =>
+    (await list).map(({ id }) => id);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    read.mockReset().mockResolvedValue([saved('old')]);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reads once for lists at the same moment, and keeps it for 3 seconds', async () => {
+    const { list } = create();
+    await Promise.all([list(), list(), list()]);
+    expect(read).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(2900);
+    await list();
+    expect(read).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(200);
+    await list();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+  it('reads again after it had to forget, also when it was still busy', async () => {
+    const { list, forget } = create();
+    let finish = () => {};
+    read.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve([saved('late')]);
+        })
+    );
+    const older = list();
+    forget();
+    expect(await idsOf(list())).toEqual(['old']);
+    finish();
+    expect(await idsOf(older)).toEqual(['late']);
+    expect(await idsOf(list())).toEqual(['old']);
+    expect(read).toHaveBeenCalledTimes(2);
+    forget();
+    await list();
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+  it('does not keep a failed one', async () => {
+    const { list } = create();
+    read.mockRejectedValueOnce(new Error('Busy.'));
+    await expect(list()).rejects.toThrow('Busy.');
+    expect(await idsOf(list())).toEqual(['old']);
+  });
+  it('shows a new chat before it is saved, and once after that', async () => {
+    const { list, forget, addNew } = create();
+    await list();
+    addNew(started);
+    addNew({ ...started, id: 'test', project: root });
+    expect(await idsOf(list())).toEqual(['new', 'old']);
+    read.mockResolvedValue([saved('new', 9), saved('old')]);
+    forget();
+    expect(await idsOf(list())).toEqual(['new', 'old']);
+    read.mockResolvedValue([saved('old')]);
+    forget();
+    expect(await idsOf(list())).toEqual(['old']);
   });
 });

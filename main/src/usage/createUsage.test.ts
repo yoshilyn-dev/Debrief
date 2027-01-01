@@ -1,11 +1,4 @@
-import {
-  appendFileSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  utimesSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -18,176 +11,132 @@ vi.mock('node:timers/promises', () => ({ setTimeout: wait }));
 
 const NONE = { five: null, week: null };
 const SOON = '2026-12-25T19:00:00+00:00';
-const LIMITS = {
+const ANSWER = {
   rate_limits: {
     five_hour: { utilization: 31, resets_at: SOON },
     seven_day: null,
   },
 };
+const CLAUDE = { five: { used: 31, until: Date.parse(SOON) }, week: null };
+const GEMINI = { five: null, week: { used: 25, until: null } };
+const TOKENS = { days: [], models: [{ model: 'claude-opus-5-5', tokens: 10 }] };
+
+const never = () => new Promise<never>(() => {});
+const fail = async () => {
+  throw new Error('offline');
+};
 
 let folder: string;
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'office-usage-'));
-  wait.mockImplementation(() => new Promise(() => {}));
+  wait.mockReset().mockImplementation(never);
 });
 afterEach(() => rmSync(folder, { recursive: true }));
 
-const line = (id: string, output_tokens: number) =>
-  `${JSON.stringify({
-    type: 'assistant',
-    timestamp: new Date().toISOString(),
-    cwd: 'Q:\\shop',
-    message: {
-      id,
-      model: 'claude-opus-5-5',
-      usage: { input_tokens: 1, output_tokens },
-    },
-  })}\n`;
-const save = (path: string, text: string) => {
-  const file = join(folder, path);
-  mkdirSync(join(file, '..'), { recursive: true });
-  writeFileSync(file, text);
-  return file;
+type Props = Parameters<typeof createUsage>[0];
+type Asks = Partial<Omit<Props, 'gemini'>> & {
+  askGemini?: Props['gemini']['askLimits'];
 };
-type Gemini = Parameters<typeof createUsage>[0]['gemini'];
-const createGemini = (rest: Partial<Gemini> = {}): Gemini => ({
-  folder: join(folder, 'gemini'),
-  listTalks: async () => ({}),
-  askLimits: async () => null,
-  ...rest,
-});
-const create = (
-  askLimits: () => Promise<unknown> = async () => LIMITS,
-  gemini: Partial<Gemini> = {}
-) =>
+const create = ({ askGemini = async () => GEMINI, ...rest }: Asks = {}) =>
   createUsage({
-    folder: join(folder, 'claude'),
-    askLimits,
-    gemini: createGemini(gemini),
+    readChats: async () => TOKENS,
+    listTalks: async () => ({}),
+    askLimits: async () => ANSWER,
+    gemini: { folder, askLimits: askGemini },
+    ...rest,
   });
 
-it('counts an id once per chat file, and subagents too', async () => {
-  save('claude/shop/one.jsonl', line('a', 9) + line('a', 9) + line('b', 4));
-  save('claude/shop/one/subagents/agent-1.jsonl', line('c', 19));
-  save('claude/shop/one/notes.txt', line('d', 1000));
-  const { days, limits } = await create()();
-  expect(days.at(-1)?.projects).toEqual({ 'Q:\\shop': 35 });
-  expect(limits).toEqual({
-    claude: { five: { used: 31, until: Date.parse(SOON) }, week: null },
-    gemini: null,
+it('gives the limits of each maker', async () => {
+  const { readLimits } = create();
+  expect(await readLimits.claude()).toEqual(CLAUDE);
+  expect(await readLimits.antigravity()).toEqual(GEMINI);
+  const none = create({
+    askLimits: async () => null,
+    askGemini: async () => null,
   });
+  expect(await none.readLimits.claude()).toBeNull();
+  expect(await none.readLimits.antigravity()).toBeNull();
 });
 
-it('sees what was added to a chat since the last time', async () => {
-  const file = save('claude/shop/one.jsonl', line('a', 9));
-  const read = create();
-  expect((await read()).days.at(-1)?.tokens).toBe(10);
-  appendFileSync(file, line('b', 4));
-  expect((await read()).days.at(-1)?.tokens).toBe(15);
-  rmSync(file);
-  expect((await read()).days.at(-1)?.tokens).toBe(0);
+it('gives the tokens while the limits of both never answer', async () => {
+  const usage = create({ askLimits: never, askGemini: never });
+  usage.readLimits.claude();
+  usage.readLimits.antigravity();
+  expect(await usage.readTokens()).toEqual(TOKENS);
 });
 
-it('does not open chats from before the 30 days', async () => {
-  const file = save('claude/shop/old.jsonl', line('a', 9));
-  const longAgo = new Date(Date.now() - 40 * 86_400_000);
-  utimesSync(file, longAgo, longAgo);
-  expect((await create()()).models).toEqual([]);
+it('only tells the reader where each talk belongs', async () => {
+  const readChats = vi.fn(async () => TOKENS);
+  const place = { conversation: 'ours', project: 'Q:\\shop' };
+  const talk = { ...place, title: 'Hi' };
+  await create({
+    readChats,
+    listTalks: async () => ({ chat: talk }),
+  }).readTokens();
+  expect(readChats).toHaveBeenCalledWith([place]);
 });
 
-it('still counts tokens when the limits fail', async () => {
-  save('claude/shop/one.jsonl', line('a', 9));
-  const { days, limits } = await create(async () => {
-    throw new Error('offline');
-  })();
-  expect(limits.claude).toEqual(NONE);
-  expect(days.at(-1)?.tokens).toBe(10);
+it('shows no numbers when Claude fails', async () => {
+  const { readLimits } = create({ askLimits: fail });
+  expect(await readLimits.claude()).toEqual(NONE);
 });
 
-it('shows 30 empty days when there are no chats yet', async () => {
-  const { days, limits } = await create(async () => null)();
-  expect(days).toHaveLength(30);
-  expect(limits).toEqual({ claude: null, gemini: null });
-});
-
-const answer = (response_id: string, output_tokens: number) =>
-  `${JSON.stringify({
-    ...{ step_index: 1, type: 'PLANNER_RESPONSE', model: 'gemini-helium-low' },
-    ...{ created_at: new Date().toISOString(), response_id, output_tokens },
-    ...{ input_tokens: 1, cache_read_tokens: 5000 },
-  })}\n`;
-const saveGemini = (talk: string, text: string, root = 'antigravity-cli') => {
-  const logs = `gemini/${root}/brain/${talk}/.system_generated/logs`;
-  save(`${logs}/transcript.jsonl`, text);
-  return save(`${logs}/transcript_full.jsonl`, text);
+const expectOnlyGeminiFailed = async (usage: ReturnType<typeof create>) => {
+  expect(await usage.readLimits.antigravity()).toBe('failed');
+  expect(await usage.readLimits.claude()).toEqual(CLAUDE);
+  expect(await usage.readTokens()).toEqual(TOKENS);
 };
 
-it('counts Gemini too, for the project of each chat', async () => {
-  save('claude/shop/one.jsonl', line('a', 9));
-  saveGemini('ours', answer('r1', 19) + answer('r1', 19));
-  saveGemini('typed', answer('r2', 3), 'antigravity');
-  saveGemini('lost', answer('r3', 1), 'antigravity-ide');
-  const history = [
-    { conversationId: 'typed', workspace: 'Q:\\blog', display: 'Hi' },
-    { conversationId: 'ours', workspace: 'Q:\\other', display: 'Hi' },
-    { workspace: 'Q:\\other', display: 'Hi' },
-  ].map((each) => JSON.stringify(each));
-  save('gemini/antigravity-cli/history.jsonl', history.join('\n'));
-  const listTalks = async () => ({
-    chat: { conversation: 'ours', project: 'q:\\SHOP' },
-  });
-  const { days, models } = await create(undefined, { listTalks })();
-  expect(days.at(-1)).toMatchObject({
-    tokens: 36,
-    projects: { 'Q:\\shop': 30, 'Q:\\blog': 4 },
-    gemini: { tokens: 26, projects: { 'Q:\\shop': 20, 'Q:\\blog': 4 } },
-  });
-  expect(models).toEqual([
-    { model: 'antigravity/gemini-helium-low', tokens: 26 },
-    { model: 'claude-opus-5-5', tokens: 10 },
-  ]);
+it('keeps the rest when Gemini fails', async () => {
+  await expectOnlyGeminiFailed(create({ askGemini: fail }));
 });
 
-it('sees a new answer of Gemini', async () => {
-  const file = saveGemini('talk', answer('r1', 9));
-  const read = create();
-  expect((await read()).days.at(-1)?.gemini.tokens).toBe(10);
-  appendFileSync(file, answer('r2', 4));
-  expect((await read()).days.at(-1)?.gemini.tokens).toBe(15);
+it('keeps the rest when Gemini takes more than 30 seconds', async () => {
+  wait.mockImplementation((patience: number, late: unknown) =>
+    patience === 30_000 ? Promise.resolve(late) : never()
+  );
+  await expectOnlyGeminiFailed(create({ askGemini: never }));
 });
 
-it('passes on the limits of Gemini', async () => {
-  const askLimits = async () => ({
-    ...{ five: null, week: { used: 25, until: null } },
-  });
-  const { limits } = await create(undefined, { askLimits })();
-  expect(limits.gemini).toEqual(await askLimits());
-});
-
-it('keeps Claude when Gemini fails or cannot be read', async () => {
-  save('claude/shop/one.jsonl', line('a', 9));
-  const failing = create(undefined, {
-    askLimits: async () => {
-      throw new Error('offline');
-    },
-  });
-  const first = await failing();
-  expect(first.limits).toMatchObject({ claude: { week: null } });
-  expect(first.limits.gemini).toBe('failed');
-  expect(first.days.at(-1)?.tokens).toBe(10);
-
+it('keeps the rest when the chats of Gemini cannot be read', async () => {
   // It is there, but it is no folder.
-  save('gemini/antigravity/brain', '');
-  saveGemini('talk', answer('r1', 4));
-  const on = await create(undefined, { askLimits: async () => NONE })();
-  expect(on.limits.gemini).toBe('failed');
-  expect(on.days.at(-1)?.tokens).toBe(15);
-  expect((await create()()).limits.gemini).toBeNull();
+  mkdirSync(join(folder, 'antigravity'));
+  writeFileSync(join(folder, 'antigravity/brain'), '');
+  await expectOnlyGeminiFailed(create());
+  const off = create({ askGemini: async () => null });
+  expect(await off.readLimits.antigravity()).toBeNull();
 });
 
-it('does not wait forever for the limits', async () => {
-  wait.mockImplementation(async (_: number, late: unknown) => late);
-  const never = () => new Promise<never>(() => {});
-  const { limits } = await create(never, { askLimits: never })();
-  expect(limits).toEqual({ claude: NONE, gemini: 'failed' });
+it('does not wait more than 10 seconds for Claude', async () => {
+  wait.mockImplementation((patience: number, late: unknown) =>
+    patience === 10_000 ? Promise.resolve(late) : never()
+  );
+  const { readLimits } = create({ askLimits: never });
+  expect(await readLimits.claude()).toEqual(NONE);
+});
+
+it('shares one run between two requests at once', async () => {
+  const askLimits = vi.fn(async () => ANSWER);
+  const askGemini = vi.fn(async () => GEMINI);
+  const readChats = vi.fn(async () => TOKENS);
+  const usage = create({ askLimits, askGemini, readChats });
+  const asks = [
+    { read: usage.readLimits.claude, asked: askLimits },
+    { read: usage.readLimits.antigravity, asked: askGemini },
+    { read: usage.readTokens, asked: readChats },
+  ];
+  for (const { read, asked } of asks) {
+    const [one, two] = await Promise.all([read(), read()]);
+    expect(one).toEqual(two);
+    expect(asked).toHaveBeenCalledTimes(1);
+    await read();
+    expect(asked).toHaveBeenCalledTimes(2);
+  }
+});
+
+it('starts again after a run that failed', async () => {
+  const readChats = vi.fn(async () => TOKENS).mockImplementationOnce(fail);
+  const { readTokens } = create({ readChats });
+  await expect(readTokens()).rejects.toThrow('offline');
+  expect(await readTokens()).toEqual(TOKENS);
 });

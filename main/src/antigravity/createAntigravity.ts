@@ -12,6 +12,7 @@ import { cleanEnv } from '../claude/cleanEnv';
 import { createLogin } from '../createLogin';
 import type { createProcesses } from '../createProcesses';
 import type { createStore } from '../createStore';
+import { share } from '../share';
 
 import { GEMINI_FOLDER } from './geminiFolder';
 import { openAntigravity } from './openAntigravity';
@@ -26,6 +27,8 @@ export const savedSchema = z.object({
   on: z.boolean(),
   /** The default model you chose. Null is what Claude Code uses. */
   usual: z.string().nullable(),
+  /** The names Google gave last. Not there until it did, or when it is off. */
+  models: z.array(z.string()).optional(),
   /** By the id Debrief has for a chat. `agy` has its own. */
   chats: z.record(
     z.string(),
@@ -56,6 +59,7 @@ const PLUGIN = join(GEMINI_FOLDER, 'config/plugins/debrief');
 const LIST_PATIENCE = 60_000;
 const STATUS_PATIENCE = 30_000;
 const QUOTA_PATIENCE = 30_000;
+const FRESH_FOR = 5 * 60_000;
 const MODEL = /^\S+\t(.+)$/;
 const NOT_ON = 'Turn on Antigravity in Setup first.';
 const NOT_FOUND =
@@ -83,11 +87,18 @@ const findAgy = () => {
     .find((file) => existsSync(file));
 };
 
+const toModel = (name: string): ModelSchema => ({
+  ...{ id: ANTIGRAVITY + name, name, about: 'Runs on your Google plan' },
+  ...{ efforts: [], maker: 'antigravity' },
+});
+
 export const createAntigravity = async ({ store, processes, place }: Props) => {
   const env = cleanGoogle(process.env);
   const plugin = place?.plugin ?? PLUGIN;
   let { on } = await store.read();
   let working = 0;
+  /** When `agy` last gave its models. */
+  let answeredAt = 0;
 
   const findProgram = () =>
     place ? [place.program].find((file) => existsSync(file)) : findAgy();
@@ -130,18 +141,26 @@ export const createAntigravity = async ({ store, processes, place }: Props) => {
     });
   };
 
-  const list = async (): Promise<ModelSchema[]> => {
+  const list = async () => {
     const { stdout } = await print(['models'], LIST_PATIENCE);
-    const models = stdout.split(/\r?\n/).flatMap((line) => {
-      const name = line.match(MODEL)?.[1]?.trim();
-      if (!name) return [];
-      const about = 'Runs on your Google plan';
-      const maker = 'antigravity' as const;
-      return [{ id: ANTIGRAVITY + name, name, about, efforts: [], maker }];
-    });
-    if (!models.length) throw new Error(NOT_SIGNED_IN);
-    return models;
+    const names = stdout
+      .split(/\r?\n/)
+      .flatMap((line) => line.match(MODEL)?.[1]?.trim() || []);
+    if (!names.length) throw new Error(NOT_SIGNED_IN);
+    return names;
   };
+
+  /** It takes seconds, and it can be turned off meanwhile. */
+  const listFresh = share(async () => {
+    const models = await list();
+    if (!on) return [];
+    answeredAt = Date.now();
+    // Without the saved list, only the next start is slower.
+    await store
+      .change((saved) => (on ? { ...saved, models } : saved))
+      .catch((error) => console.error(error));
+    return on ? models : [];
+  });
 
   const prepare = async () => {
     if (!on) throw new Error(NOT_ON);
@@ -152,17 +171,23 @@ export const createAntigravity = async ({ store, processes, place }: Props) => {
 
   const turn = async (next: boolean) => {
     if (next) {
-      await list();
+      // Not the shared run, which can be from before you signed in.
+      const models = await list();
       await writePlugin(plugin);
-      await store.change((saved) => ({ ...saved, on: true }));
+      await store.change((saved) => ({ ...saved, on: true, models }));
       on = true;
+      answeredAt = Date.now();
       return;
     }
     if (working) throw new Error(BUSY);
     on = false;
+    answeredAt = 0;
     try {
       await removePlugin(plugin);
-      await store.change((saved) => ({ ...saved, on: false }));
+      await store.change(({ models: _, ...saved }) => ({
+        ...saved,
+        on: false,
+      }));
     } catch (error) {
       on = true;
       throw error;
@@ -184,7 +209,8 @@ export const createAntigravity = async ({ store, processes, place }: Props) => {
     limits: async () => {
       if (!on || !findProgram() || !(await isSignedIn())) return null;
       const said = await print(['usage', '--json'], QUOTA_PATIENCE);
-      return readQuota(said.stdout || said.stderr);
+      // It takes seconds, and it can be turned off meanwhile.
+      return on ? readQuota(said.stdout || said.stderr) : null;
     },
     connect: async () => {
       const state = await login.start(async (run) => {
@@ -198,7 +224,13 @@ export const createAntigravity = async ({ store, processes, place }: Props) => {
     },
     cancelConnect: login.cancel,
     isOn: () => on,
-    models: async () => (on ? list() : []),
+    /** Not fresh is what Google gave last, if that is known. */
+    models: async (fresh: boolean) => {
+      if (!on) return [];
+      const saved = fresh ? undefined : (await store.read()).models;
+      const names = saved?.length ? saved : await listFresh();
+      return names.map(toModel);
+    },
     /** The model you use in `agy` itself. */
     findOwnModel: async (): Promise<string> => {
       const file = join(GEMINI_FOLDER, 'antigravity-cli/settings.json');
@@ -207,9 +239,10 @@ export const createAntigravity = async ({ store, processes, place }: Props) => {
       return ANTIGRAVITY + (settings?.model ?? '');
     },
     read: async () => {
-      if (!on) return { on, problem: '' };
+      const isFresh = Date.now() - answeredAt < FRESH_FOR;
+      if (!on || isFresh) return { on, problem: '' };
       try {
-        await list();
+        await listFresh();
         return { on, problem: '' };
       } catch (error) {
         return { on, problem: error instanceof Error ? error.message : '' };

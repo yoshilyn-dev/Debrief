@@ -9,7 +9,12 @@ const ticket = (id: number): Screen => ({
   project: 'shop',
   ticket: id,
 });
-const changes = (id: number): Screen => ({ ...ticket(id), kind: 'changes' });
+const changes = (id: number): Screen => ({
+  kind: 'changes',
+  project: 'shop',
+  ticket: id,
+});
+const chat = (chatId: string): Screen => ({ kind: 'chat', chatId });
 
 test('the first screen is one step back from the tabs', () => {
   for (const isWide of [true, false]) {
@@ -81,6 +86,28 @@ test('what a phone has piled up is one step back on a wide page', () => {
   expect(openScreen(pile, ticket(3), true)).toEqual({
     screens: [ticket(3)],
     back: 2,
+    how: 'replace',
+  });
+});
+
+test('a chat that is open already stays, and another one does not', () => {
+  expect(openScreen([chat('a')], chat('a'), false).how).toBe('stay');
+  expect(openScreen([chat('a')], chat('b'), false)).toEqual({
+    screens: [chat('a'), chat('b')],
+    back: 0,
+    how: 'push',
+  });
+});
+
+test('on a wide page a chat and a ticket take the place of each other', () => {
+  expect(openScreen([chat('a')], ticket(1), true)).toEqual({
+    screens: [ticket(1)],
+    back: 0,
+    how: 'replace',
+  });
+  expect(openScreen([ticket(1), changes(1)], chat('a'), true)).toEqual({
+    screens: [chat('a')],
+    back: 1,
     how: 'replace',
   });
 });

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { ChangesScreen } from '../ChangesScreen/ChangesScreen';
+import { ChatList } from '../ChatList/ChatList';
+import { ChatScreen } from '../ChatScreen/ChatScreen';
 import { Choose } from '../Choose/Choose';
 import { ForYou } from '../ForYou/ForYou';
 import { Icon } from '../Icon/Icon';
@@ -19,6 +21,7 @@ import {
   useBoardsQuery,
   usePauseBoard,
 } from '~/hooks/queries/boardQueries';
+import { useChatsQuery, useOpenChatsQuery } from '~/hooks/queries/chatQueries';
 import { useProjectsQuery } from '~/hooks/queries/projectQueries';
 import { useConnection } from '~/hooks/useConnection';
 import { usePhoneEvents } from '~/hooks/usePhoneEvents';
@@ -29,6 +32,7 @@ import { hasTeam } from '~/utils/hasTeam';
 import { isSameFolder } from '~/utils/isSameFolder';
 import { listNeeds } from '~/utils/listNeeds';
 import { nameFolder } from '~/utils/nameFolder';
+import { nameScreen } from '~/utils/nameScreen';
 import type { TicketPayloadSchema } from '~shared/contract';
 
 type Props = {
@@ -52,12 +56,17 @@ export const Paired = ({ tapped, onOpened }: Props) => {
     onOpened();
   }, [tapped, openTicket, onOpened]);
   const [tab, setTab] = useState<PhoneTab>('you');
-  // Next to a ticket stands the list, whatever tab you opened it from.
-  const shown = screen ? 'you' : tab;
+  const ownTab = screen?.kind === 'chat' ? 'chats' : 'you';
+  // Next to a ticket or chat stands its list, whatever tab you opened it from.
+  const shown = screen ? ownTab : tab;
   const goTo = (next: PhoneTab) => {
     setTab(next);
-    if (next !== 'you') closeAll();
+    if (next !== shown) closeAll();
   };
+  // A reload opens the chat again, but starts on the first tab.
+  useEffect(() => {
+    if (screen?.kind === 'chat') setTab('chats');
+  }, [screen]);
   const [lastProject, setLastProject] = useStored<string>('phone-project');
 
   const projects = useProjectsQuery();
@@ -67,6 +76,12 @@ export const Paired = ({ tapped, onOpened }: Props) => {
   );
   const boards = boardQueries.flatMap(({ data }) => data ?? []);
   const needs = listNeeds(boards);
+  const chats = useChatsQuery();
+  const openChats = useOpenChatsQuery();
+  const marks: Partial<Record<PhoneTab, number>> = {
+    you: needs.length,
+    chats: openChats.data?.filter(({ asking }) => asking).length,
+  };
 
   const trusted = projects.data?.filter((one) => one.trusted) ?? [];
   const project =
@@ -98,7 +113,12 @@ export const Paired = ({ tapped, onOpened }: Props) => {
   );
   const isWhole = moods.isSuccess && boards.length === boardQueries.length;
 
-  const isEmpty = shown === 'you' ? !boards.length && !isWhole : !chosen.data;
+  const isEmpty = {
+    you: !boards.length && !isWhole,
+    board: !chosen.data,
+    talk: !chosen.data,
+    chats: false,
+  }[shown];
   const missing =
     projects.isSuccess && !project ? (
       <Quiet title='No projects here yet'>
@@ -118,7 +138,7 @@ export const Paired = ({ tapped, onOpened }: Props) => {
       <div className='phone-page phone-home'>
         <header className='phone-head'>
           <h1>{PHONE_TABS.find(({ id }) => id === shown)?.name}</h1>
-          {project && (
+          {project && shown !== 'chats' && (
             <Choose
               label='Project'
               value={project}
@@ -166,10 +186,7 @@ export const Paired = ({ tapped, onOpened }: Props) => {
           />
         </main>
         {tab !== 'you' && (
-          <main
-            className={`phone-tab phone-tab-${tab}`}
-            hidden={shown === 'you'}
-          >
+          <main className={`phone-tab phone-tab-${tab}`} hidden={shown !== tab}>
             {missing && <div className='phone-scroll'>{missing}</div>}
             {tab === 'board' && chosen.data && (
               <PhoneBoard
@@ -188,6 +205,15 @@ export const Paired = ({ tapped, onOpened }: Props) => {
                 onOpen={open}
               />
             )}
+            {tab === 'chats' && !missing && (
+              <ChatList
+                project={project}
+                projects={trusted}
+                openId={screen?.kind === 'chat' ? screen.chatId : null}
+                onProject={setLastProject}
+                onOpen={(chatId) => open({ kind: 'chat', chatId })}
+              />
+            )}
           </main>
         )}
       </div>
@@ -201,32 +227,38 @@ export const Paired = ({ tapped, onOpened }: Props) => {
           >
             <Icon name={id} />
             {name}
-            {id === 'you' && needs.length > 0 && (
+            {marks[id] ? (
               <i>
-                {needs.length}
+                {marks[id]}
                 <span className='unseen'> need you</span>
               </i>
-            )}
+            ) : null}
           </button>
         ))}
       </nav>
       {screen ? (
         <section
-          key={`${screen.kind} ${screen.project} ${screen.ticket}`}
+          key={nameScreen(screen)}
           className='phone-page phone-over'
-          aria-label={`Ticket ${screen.ticket}`}
+          aria-label={
+            screen.kind === 'chat' ? 'Chat' : `Ticket ${screen.ticket}`
+          }
         >
           {!isOnline && (
             <Notices board={undefined} paused={[]} isAllPaused={false} />
           )}
-          {screen.kind === 'ticket' ? (
+          {screen.kind === 'chat' && (
+            <ChatScreen chatId={screen.chatId} onBack={back} />
+          )}
+          {screen.kind === 'ticket' && (
             <TicketScreen
               project={screen.project}
               id={screen.ticket}
               onOpen={open}
               onBack={back}
             />
-          ) : (
+          )}
+          {screen.kind === 'changes' && (
             <ChangesScreen
               project={screen.project}
               id={screen.ticket}
@@ -235,10 +267,10 @@ export const Paired = ({ tapped, onOpened }: Props) => {
           )}
         </section>
       ) : (
-        tab === 'you' &&
-        hasTickets && (
+        ((tab === 'you' && hasTickets) ||
+          (tab === 'chats' && !missing && Boolean(chats.data?.length))) && (
           <aside className='phone-page phone-pick'>
-            <Quiet title='Pick a ticket'>
+            <Quiet title={tab === 'you' ? 'Pick a ticket' : 'Pick a chat'}>
               <p>It opens here, next to your list.</p>
             </Quiet>
           </aside>

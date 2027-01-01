@@ -29,6 +29,8 @@ const createFake = () => {
   let slow: (() => void) | undefined;
   let signedIn = true;
   let ready: Promise<void> | undefined;
+  const findTalk = vi.fn(async (): Promise<unknown> => undefined);
+  const findUsual = vi.fn(async (): Promise<string | null> => null);
 
   const open = (options: Options) => {
     const waiting: unknown[] = [];
@@ -81,8 +83,10 @@ const createFake = () => {
   return {
     claude: {
       open,
-      findTalk: async () => undefined,
+      findTalk,
+      findUsual,
     } as unknown as Props['claude'],
+    ...{ findTalk, findUsual },
     opened,
     pushed,
     missed,
@@ -117,8 +121,11 @@ describe('createChats', () => {
   let added: RawMessage[];
   let delays: number[];
   let untold: ChatItem[];
+  let projects: (string | null)[];
   const findAgent = vi.fn<Props['findAgent']>();
   const read = vi.fn();
+  const forget = vi.fn();
+  const addNew = vi.fn();
   const old: ChatState = {
     id: OLD,
     maker: 'claude',
@@ -135,17 +142,20 @@ describe('createChats', () => {
   beforeEach(() => {
     fake = createFake();
     events = [];
+    projects = [];
     added = [];
     delays = [];
     untold = [];
     read.mockReset().mockResolvedValue(old);
+    forget.mockReset();
+    addNew.mockReset();
     asks = createAsks();
     chats = createChats({
       claude: fake.claude,
       asks,
       history: {
         list: async () => [],
-        read,
+        ...{ read, forget, addNew },
         readSaid: vi.fn(),
         findTitle: async () => undefined,
         readUntold: async () => ({ items: untold, last: 'old line' }),
@@ -160,7 +170,10 @@ describe('createChats', () => {
         if (path === 'D:\\strange') throw new Error('Not trusted.');
       },
       findAgent,
-      emit: (event) => events.push(event),
+      emit: (event, project) => {
+        events.push(event);
+        projects.push(project);
+      },
     });
   });
   const start = () => chats.start({ ...message, project: 'D:\\shop' });
@@ -182,10 +195,27 @@ describe('createChats', () => {
     });
   });
 
+  it('is in the list of chats at once, and again when it ends', async () => {
+    const { chatId } = await start();
+    expect(forget).toHaveBeenCalledTimes(1);
+    expect(addNew.mock.calls).toMatchObject([
+      [
+        {
+          ...{ id: chatId, title: 'Hello', first: 'Hello' },
+          ...{ project: 'D:\\shop', projectName: 'shop' },
+        },
+      ],
+    ]);
+    fake.send(done);
+    await settle();
+    expect(forget).toHaveBeenCalledTimes(2);
+  });
+
   it('starts nothing without a plan', async () => {
     fake.signOut();
     await expect(start()).rejects.toThrow('Sign in first.');
     expect(chats.listOpen()).toEqual([]);
+    expect(addNew).not.toHaveBeenCalled();
     expect(fake.pushed).toEqual([]);
   });
 
@@ -312,6 +342,86 @@ describe('createChats', () => {
     expect(fake.query().setModel).toHaveBeenCalledWith('opus');
     expect(fake.query().setPermissionMode).toHaveBeenCalledWith('plan');
     expect(fake.opened).toHaveLength(1);
+  });
+
+  describe('without a model, as from a phone', () => {
+    const plain = { text: 'Hello', images: [] };
+    const project = 'D:\\shop';
+    const FAKE = 'antigravity/Fake';
+
+    it('leaves the model and plan of an open chat alone', async () => {
+      const { chatId } = await chats.start({ ...message, project, plan: true });
+      await chats.send({ ...plain, chatId });
+      expect(fake.query().setModel).not.toHaveBeenCalled();
+      expect(fake.query().applyFlagSettings).not.toHaveBeenCalled();
+      expect(fake.query().setPermissionMode).not.toHaveBeenCalled();
+      expect(await stateOf(chatId)).toMatchObject({ plan: true });
+      expect(fake.pushed).toEqual(['Hello', 'Hello']);
+    });
+    it('opens a closed chat again with what it had', async () => {
+      const { chatId } = await chats.start({ ...message, project, plan: true });
+      fake.send({ type: 'system', subtype: 'init', model: 'm' });
+      fake.send(done);
+      fake.send('close');
+      await settle();
+      await chats.send({ ...plain, chatId });
+      expect(fake.opened[1]).toMatchObject({
+        ...{ resume: chatId, ...how, permissionMode: 'plan' },
+      });
+      expect(fake.findUsual).not.toHaveBeenCalled();
+    });
+    it.each([
+      ['opus', 'opus'],
+      [null, undefined],
+      [FAKE, undefined],
+    ])(
+      'goes on in an old Claude chat when %s is usual',
+      async (usual, model) => {
+        fake.findUsual.mockResolvedValue(usual);
+        await chats.send({ ...plain, chatId: OLD });
+        expect(fake.opened[0]?.model).toBe(model);
+        expect(fake.opened[0]?.effort).toBeUndefined();
+        expect(fake.opened[0]).toMatchObject({ permissionMode: 'auto' });
+      }
+    );
+    it('goes on in an old Antigravity chat with its own model', async () => {
+      read.mockResolvedValue({ ...old, maker: 'antigravity' });
+      fake.findTalk.mockResolvedValue({ model: FAKE });
+      await chats.send({ ...plain, chatId: OLD });
+      expect(fake.opened[0]).toMatchObject({ model: FAKE });
+    });
+    it.each([
+      ['opus', 'opus', 'claude'],
+      [null, undefined, 'claude'],
+      [FAKE, FAKE, 'antigravity'],
+    ])('starts a chat when %s is usual', async (usual, model, maker) => {
+      fake.findUsual.mockResolvedValue(usual);
+      const { chatId } = await chats.start({ ...plain, project });
+      expect(fake.opened[0]?.model).toBe(model);
+      expect(fake.opened[0]).toMatchObject({ permissionMode: 'auto' });
+      expect(await stateOf(chatId)).toMatchObject({ maker, plan: false });
+      expect(addNew).toHaveBeenCalledOnce();
+    });
+    it('keeps two messages in order', async () => {
+      fake.findUsual.mockImplementationOnce(async () => {
+        await wait(20);
+        return 'opus';
+      });
+      await Promise.all([
+        chats.send({ ...plain, chatId: OLD, text: 'First' }),
+        chats.send({ ...plain, chatId: OLD, text: 'Second' }),
+      ]);
+      expect(fake.pushed).toEqual(['First', 'Second']);
+      expect(fake.opened).toHaveLength(1);
+    });
+    it('still takes a model from the window after that', async () => {
+      const { chatId } = await chats.start({ ...plain, project });
+      await chats.send({ ...message, chatId });
+      expect(fake.query().setModel).toHaveBeenCalledWith('haiku');
+      expect(fake.query().applyFlagSettings).toHaveBeenCalledWith({
+        effortLevel: 'low',
+      });
+    });
   });
 
   it('tries a model again if changing it did not work', async () => {
@@ -713,6 +823,21 @@ describe('createChats', () => {
       return JSON.stringify(replies).includes('"deny"') ? 'denied' : 'allowed';
     };
 
+    it('is not in the list of chats', async () => {
+      await tryIt();
+      expect(addNew).not.toHaveBeenCalled();
+    });
+    it('is not for the phone', async () => {
+      await tryIt();
+      const canUseTool = fake.opened[0]?.canUseTool as CanUseTool;
+      const { signal } = new AbortController();
+      canUseTool('Bash', { command: 'ls' }, { signal } as never);
+      await settle();
+      const ask = events.find((event) => event.kind === 'ask');
+      expect(ask).toBeDefined();
+      expect(chats.findAsking(ask?.data.id ?? '')).toBeUndefined();
+      expect(new Set(projects)).toEqual(new Set([null]));
+    });
     it('runs the saved agent, and is never saved', async () => {
       const { chatId } = await tryIt(
         'model: opus\neffort: high\nmaxTurns: 7\nmcpServers: [figma]\n'
@@ -997,9 +1122,12 @@ describe('createChats', () => {
     it('runs a command only after you allow it', async () => {
       const { chatId, result, askId } = await ask('Bash', { command: 'ls' });
       expect(chats.listOpen()).toMatchObject([{ asking: true }]);
+      expect(chats.findAsking(askId)).toBe('D:\\shop');
+      expect(new Set(projects)).toEqual(new Set(['D:\\shop']));
       asks.answer({ askId, choice: 'once' });
       expect(await result).toEqual({ behavior: 'allow' });
       expect((await stateOf(chatId)).asks).toEqual([]);
+      expect(chats.findAsking(askId)).toBeUndefined();
     });
     it('ends the turn on a plain no', async () => {
       const plain = await ask('Bash');

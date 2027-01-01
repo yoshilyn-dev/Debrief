@@ -3,6 +3,7 @@ import type { ServerResponse } from 'node:http';
 import { isSame } from '../isInside';
 
 import type { BoardSchema } from '~shared/board';
+import type { OfficeEvent } from '~shared/contract';
 
 const PING_EVERY = 15_000;
 const CLOSED_WITHIN = 1000;
@@ -22,6 +23,10 @@ export const createEvents = (listTrusted: () => Promise<string[]>) => {
   const looking = new Set<string>();
   const waiting = new Map<string, BoardSchema>();
   let telling = false;
+  const chatEvents: { event: OfficeEvent; project: string }[] = [];
+  let tellingChats = false;
+  /** Null when the next chat event has to check again. */
+  let lastTrusted: string[] | null = null;
 
   const isListening = (device: string) =>
     [...streams.values()].some((stream) => stream.device === device);
@@ -53,6 +58,7 @@ export const createEvents = (listTrusted: () => Promise<string[]>) => {
     const ping = () => write(response, format('ping', {}));
     const timer = setInterval(ping, PING_EVERY);
     streams.set(response, { device, timer });
+    lastTrusted = null;
     response.once('close', () => forget(response));
     ping();
   };
@@ -79,6 +85,32 @@ export const createEvents = (listTrusted: () => Promise<string[]>) => {
     telling = false;
   };
 
+  /** Every event counts here, so none is skipped as with boards. */
+  const tellChat = async (event: OfficeEvent, project: string) => {
+    if (!streams.size) return;
+    chatEvents.push({ event, project });
+    if (tellingChats) return;
+    tellingChats = true;
+    while (chatEvents.length) {
+      const batch = chatEvents.splice(0);
+      // A check reads the whole list of chats, too much for every word.
+      const isText = batch.every((each) => each.event.kind === 'text');
+      if (!isText || !lastTrusted) {
+        lastTrusted = await listTrusted().catch((error) => {
+          console.error(error);
+          return null;
+        });
+      }
+      const trusted = lastTrusted ?? [];
+      for (const each of batch) {
+        if (!trusted.some((path) => isSame(path, each.project))) continue;
+        const text = format('chat', each.event);
+        for (const response of streams.keys()) write(response, text);
+      }
+    }
+    tellingChats = false;
+  };
+
   /** A stream hears why first. Any other answer is just cut off. */
   const cut = (response: ServerResponse) =>
     new Promise<void>((resolve) => {
@@ -97,6 +129,7 @@ export const createEvents = (listTrusted: () => Promise<string[]>) => {
   return {
     open,
     tell,
+    tellChat,
     cut,
     look: (device: string, isInFront: boolean) => {
       if (isInFront) looking.add(device);

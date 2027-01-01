@@ -7,6 +7,7 @@ import {
   dialog,
   Menu,
   net,
+  powerMonitor,
   powerSaveBlocker,
   protocol,
   session,
@@ -15,6 +16,7 @@ import {
 
 import { createAgents } from './agents/createAgents';
 import { createArchive } from './agents/createArchive';
+import { GEMINI_FOLDER } from './antigravity/geminiFolder';
 import { createBoards } from './board/createBoards';
 import { createSetup } from './board/createSetup';
 import { createAsks } from './chats/createAsks';
@@ -28,6 +30,7 @@ import { createAnswer } from './createAnswer';
 import { createMakers } from './createMakers';
 import { createNotices } from './createNotices';
 import { createProcesses } from './createProcesses';
+import { createSlowLog } from './createSlowLog';
 import { createTheme } from './createTheme';
 import { createTray } from './createTray';
 import { createUpdate } from './createUpdate';
@@ -52,6 +55,9 @@ import { createOnline } from './skills/createOnline';
 import { createRecords } from './skills/createRecords';
 import { createSkills } from './skills/createSkills';
 import { createSources } from './skills/createSources';
+import { createTokenWorker } from './usage/createTokenWorker';
+import { createUsage } from './usage/createUsage';
+import startTokenWorker from './usage/tokenWorker?nodeWorker';
 import { createVersions } from './versions/createVersions';
 import { createTranscriber } from './voice/createTranscriber';
 
@@ -60,6 +66,7 @@ const PAGE = 'app://office/index.html';
 const DEV_PAGE = import.meta.env.DEV
   ? process.env.ELECTRON_RENDERER_URL
   : undefined;
+const READ_AHEAD = 5000;
 const WEB = join(import.meta.dirname, '../renderer');
 const PHONE = join(import.meta.dirname, '../phone');
 
@@ -161,6 +168,11 @@ const openWindow = (backgroundColor: string) => {
 };
 
 const start = async () => {
+  const slowLog = createSlowLog(join(app.getPath('userData'), 'slow.log'));
+  slowLog.watch();
+  // Or a night of sleep would count as blocked.
+  powerMonitor.on('suspend', slowLog.rest);
+  powerMonitor.on('resume', slowLog.watch);
   app.setAppUserModelId('office');
   // Without a fixed one, every start leaves a new entry in the registry.
   app.setToastActivatorCLSID(NOTICES);
@@ -196,6 +208,16 @@ const start = async () => {
     processes,
     file: join(app.getPath('userData'), 'antigravity.json'),
   });
+  const usage = createUsage({
+    readChats: createTokenWorker(() => startTokenWorker({})),
+    listTalks: claude.listTalks,
+    askLimits: claude.usage,
+    gemini: { folder: GEMINI_FOLDER, askLimits: claude.geminiLimits },
+  });
+  const readAhead = () =>
+    setTimeout(() => usage.readTokens().catch(() => undefined), READ_AHEAD);
+  if (window.isVisible()) readAhead();
+  else window.once('show', readAhead);
   const history = createHistory(claude);
   const projects = createProjects({
     file: join(app.getPath('userData'), 'projects.json'),
@@ -253,8 +275,9 @@ const start = async () => {
       const written = await skills.write(project, project, agent.skills);
       return { agent, skills: written };
     },
-    emit: (event) => {
+    emit: (event, project) => {
       if (!window.isDestroyed()) window.webContents.send('event', event);
+      if (project) remote.tellChat(event, project);
     },
   });
   const boards = createBoards({
@@ -301,12 +324,13 @@ const start = async () => {
     answer: createRemoteAnswer({
       answer: (name, payload) => answer(name, payload),
       listTrusted: projects.listTrusted,
-      findAsking: boards.findAsking,
+      findAsking: (askId) =>
+        boards.findAsking(askId) ?? chats.findAsking(askId),
     }),
     listTrusted: projects.listTrusted,
     pages: PHONE,
   });
-  const answer = createAnswer({
+  const untimed = createAnswer({
     claude,
     history,
     projects,
@@ -359,7 +383,9 @@ const start = async () => {
     },
     remote,
     transcribe,
+    usage,
   });
+  const answer = slowLog.time(untimed);
   handleRequests({ answer, isOwnPage });
 
   let quitting = false;

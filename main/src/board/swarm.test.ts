@@ -660,7 +660,10 @@ describe.concurrent('a swarm', { timeout: 60_000 }, () => {
     await app.boards.message({ project, ticket: 1, text });
     const chats = createChats({
       claude: app.fake.claude as never,
-      history: { readNew: async () => ({ messages: [] }) } as never,
+      history: {
+        readNew: async () => ({ messages: [] }),
+        ...{ forget: () => {}, addNew: () => {} },
+      } as never,
       asks: createAsks(),
       checkFolder: async () => {},
       findAgent: vi.fn(),

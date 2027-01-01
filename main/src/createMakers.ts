@@ -39,11 +39,13 @@ export const createMakers = async ({ claude, file, ...rest }: Props) => {
   const findFirst = (models: ModelSchema[], own: string) =>
     models.find(({ id }) => id === own) ?? models[0];
 
-  const models = async (): Promise<RequestResult['models']> => {
+  const models = async ({
+    fresh,
+  }: RequestPayload<'models'>): Promise<RequestResult['models']> => {
     let problem: unknown;
     const [own, google, googleModel, { usual }] = await Promise.all([
       claude.models(),
-      antigravity.models().catch((error) => {
+      antigravity.models(fresh).catch((error) => {
         problem = error;
         return [];
       }),
@@ -111,7 +113,7 @@ export const createMakers = async ({ claude, file, ...rest }: Props) => {
       if (counts) return usual;
       if (isClaude) return null;
       const [google, own] = await Promise.all([
-        antigravity.models(),
+        antigravity.models(true),
         antigravity.findOwnModel(),
       ]);
       return findFirst(google, own)?.id ?? null;

@@ -1,7 +1,9 @@
+import { nameScreen } from './nameScreen';
+
 import type { Screen } from '~/hooks/useScreens';
 
 const isSame = (a: Screen | undefined, b: Screen) =>
-  a?.kind === b.kind && a.project === b.project && a.ticket === b.ticket;
+  a !== undefined && nameScreen(a) === nameScreen(b);
 
 type Move = {
   screens: Screen[];

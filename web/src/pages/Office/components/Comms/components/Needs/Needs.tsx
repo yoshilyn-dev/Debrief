@@ -6,7 +6,7 @@ import { Speaker } from '../Speaker/Speaker';
 import { useSteadyClicks } from '~/hooks/useSteadyClicks';
 import type { LoadedBoard } from '~/utils/addTickets';
 import { chooseMascot } from '~/utils/chooseMascot';
-import type { Selected } from '~/utils/filterSaid';
+import type { SelectedAgent } from '~/utils/filterSaid';
 import type { FlowSchema } from '~shared/board';
 import { nameAgent } from '~shared/nameAgent';
 
@@ -14,7 +14,7 @@ type Props = {
   project: string;
   board: LoadedBoard;
   flow: FlowSchema;
-  selected: Selected;
+  selected: SelectedAgent;
   onChanges: (ticket: number) => void;
   onAnswered: () => void;
 };
@@ -40,13 +40,7 @@ export const Needs = ({
       const key = `${ticket.id} ${first?.ask.id ?? ticket.need}`;
       return [{ key, ticket, agent, ask: first?.ask, more: own.length - 1 }];
     })
-    .filter(
-      ({ ticket, agent }) =>
-        !selected ||
-        (selected.kind === 'ticket'
-          ? selected.id === ticket.id
-          : selected.name === agent)
-    );
+    .filter(({ agent }) => !selected || selected.name === agent);
   // Answering one moves the others, under a mouse that may click again.
   const keepSteady = useSteadyClicks(cards.map(({ key }) => key).join());
 

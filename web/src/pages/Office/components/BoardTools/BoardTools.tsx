@@ -8,6 +8,7 @@ import {
 import { useSetupQuery } from '~/hooks/queries/setupQueries';
 import { describeMood } from '~/utils/describeMood';
 import { hasTeam } from '~/utils/hasTeam';
+import { nameFolder } from '~/utils/nameFolder';
 import type { ProjectSchema } from '~shared/contract';
 
 type Props = {
@@ -36,6 +37,7 @@ export const BoardTools = ({
           label='Project'
           onBoard
           value={project}
+          face={projects.length ? undefined : nameFolder(project)}
           options={projects.map(({ path, name }) => ({
             value: path,
             name,

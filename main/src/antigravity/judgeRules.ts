@@ -49,6 +49,13 @@ const fitsCommand = (content: string, command: string, isStrict: boolean) => {
   return new RegExp(`^${text}${end}$`, isStrict ? 's' : 'is').test(command);
 };
 
+/** Whether all words of a rule are somewhere in the command. */
+const mentions = (content: string, command: string) => {
+  const text = command.replace(/["'`^]/g, '').toLowerCase();
+  const words = clean(content).replace(/:\*$/, '').toLowerCase();
+  return words.split(/[\s*]+/).every((word) => text.includes(word));
+};
+
 /** All a command would run, also through another program. */
 const listCommands = (command: string, deep = 0): string[] =>
   splitCommand(command.replace(HARMLESS, ''), '`').flatMap(({ words }) => {
@@ -108,7 +115,13 @@ const isAbout = (name: string, tool: string) =>
   (name === 'Read' && READS.includes(tool));
 
 /** Whether a rule that stops or asks is about this step. */
-const fits = (rule: string, step: Step, base: string, folder: string): Fit => {
+const fits = (
+  rule: string,
+  step: Step,
+  base: string,
+  folder: string,
+  isMild = false
+): Fit => {
   const [, name, content] = rule.trim().match(RULE) ?? [];
   if (!name) return 'unclear';
   const { tool, input } = step;
@@ -118,7 +131,8 @@ const fits = (rule: string, step: Step, base: string, folder: string): Fit => {
     const command = String(input.command);
     const all = [clean(command), ...listCommands(command)];
     if (all.some((each) => fitsCommand(content, each, false))) return 'yes';
-    return isUnsure(command) ? 'unclear' : 'no';
+    if (!isUnsure(command)) return 'no';
+    return isMild && !mentions(content, command) ? 'no' : 'unclear';
   }
   if (tool === 'WebFetch') return fitsSite(content, String(input.url));
   const path = input.file_path ?? input.path;
@@ -176,7 +190,7 @@ export const judgeRules = (
   for (const kind of ['deny', 'ask'] as const) {
     for (const set of sets) {
       for (const rule of set[kind]) {
-        const fit = fits(rule, step, set.base, folder);
+        const fit = fits(rule, step, set.base, folder, kind === 'ask');
         if (kind === 'deny' && fit === 'yes') return { kind, rule };
         if (fit !== 'no') asks ??= { kind: 'ask', rule };
       }

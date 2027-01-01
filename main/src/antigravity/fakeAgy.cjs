@@ -31,9 +31,16 @@ const signIn = () => {
   }, 20);
 };
 
+// A test writes another list in `models`. An empty one is a failure.
 if (args.includes('models')) {
+  // Not in `calls`, which tests compare exactly.
+  appendFileSync(beside('model-runs'), 'models\n');
   process.stdout.write('Fetching available models...\n');
-  process.stdout.write('fake-high\tFake 1 (High)\nfake-low\tFake 1 (Low)\n');
+  process.stdout.write(
+    existsSync(beside('models'))
+      ? readFileSync(beside('models'), 'utf8')
+      : 'fake-high\tFake 1 (High)\nfake-low\tFake 1 (Low)\n'
+  );
   process.exit(0);
 }
 

@@ -52,8 +52,8 @@ project.
 **Run.** Start a project's scripts, or type your own commands in its terminal.
 What you started there stops when you quit the app.
 
-**Phone and tablet.** Answer your agents, send tickets and merge from another
-room or from outside.
+**Phone and tablet.** Answer your agents, send tickets, use your chats and merge
+from another room or from outside.
 
 ![A ticket on a tablet, next to the live comms on a phone](docs/phone.png)
 
@@ -119,8 +119,8 @@ devices, so it is not open to the internet.
 - **It is off after every start** of Debrief, so turn it on when you need it.
 - **Your computer has to stay on**, with Debrief open. Closing the window is
   fine: it goes on next to the clock.
-- **A phone can do less:** it has no terminal, chats or setup, and only
-  sees projects that you trust.
+- **A phone can do less:** it has no terminal or setup, and only sees projects
+  that you trust. Pictures and the model of a chat are for the computer.
 - **Good to know:** Tailscale puts your computer's name on a public list of
   certificates.
 

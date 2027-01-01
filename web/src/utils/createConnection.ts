@@ -2,6 +2,7 @@ import { PHONE_REQUESTS } from '~/constants/phoneRequests';
 import type { BoardSchema } from '~shared/board';
 import type {
   OfficeBridge,
+  OfficeEvent,
   Reply,
   RequestName,
   RequestResult,
@@ -82,6 +83,7 @@ export const createConnection = ({ openEvents, send, storage }: Props) => {
   const changes = createListeners<void>();
   const returns = createListeners<void>();
   const boards = createListeners<BoardSchema>();
+  const chats = createListeners<OfficeEvent>();
   const tickets = createListeners<TicketPayloadSchema>();
   let now: Connection = { status: 'starting', heardAt: null };
   let heardAt = Number(storage.getItem(HEARD_KEY)) || null;
@@ -178,6 +180,7 @@ export const createConnection = ({ openEvents, send, storage }: Props) => {
       });
     hear('ping', () => storage.setItem(HEARD_KEY, String(heardAt)));
     hear('board', (data) => boards.tell(JSON.parse(data)));
+    hear('chat', (data) => chats.tell(JSON.parse(data)));
     hear('openTicket', (data) => tickets.tell(JSON.parse(data)));
     opened.addEventListener('closed', () => {
       if (events === opened) leave();
@@ -231,8 +234,7 @@ export const createConnection = ({ openEvents, send, storage }: Props) => {
     request,
     onBoard: boards.add,
     onOpenTicket: tickets.add,
-    // Chats stay on the computer.
-    onEvent: () => () => {},
+    onEvent: chats.add,
   };
 
   return {

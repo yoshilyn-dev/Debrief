@@ -3,6 +3,7 @@ import { Waiting } from '../Waiting/Waiting';
 
 import { MakerLogo } from '~/components/MakerLogo/MakerLogo';
 import { Mascot } from '~/components/Mascot/Mascot';
+import { useBoardQuery } from '~/hooks/queries/boardQueries';
 import type { Screen } from '~/hooks/useScreens';
 import { chooseMascot } from '~/utils/chooseMascot';
 import type { Need } from '~/utils/listNeeds';
@@ -18,6 +19,7 @@ type Props = {
 export const NeedCard = ({ need, projectName, onOpen }: Props) => {
   const { board, id, agent, ticket, ask } = need;
   const { project, flow } = board;
+  const { refetch } = useBoardQuery(project);
   const name = nameAgent(agent);
   const maker = ticket?.runs.findLast((run) => run.agent === agent)?.maker;
   const place = projectName ? `${projectName}, ticket ${id}` : `Ticket ${id}`;
@@ -37,7 +39,14 @@ export const NeedCard = ({ need, projectName, onOpen }: Props) => {
         <span>{place}</span>
       </button>
       {ask ? (
-        <Answer project={project} ask={ask} who={name} />
+        <Answer
+          ask={ask}
+          who={name}
+          checkWaiting={async () => {
+            const { data } = await refetch();
+            return data?.asks.some((each) => each.ask.id === ask.id) ?? false;
+          }}
+        />
       ) : (
         ticket && (
           <Waiting

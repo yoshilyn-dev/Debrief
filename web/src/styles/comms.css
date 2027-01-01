@@ -20,22 +20,14 @@
 .comms-head:has(h3) {
   box-shadow: 0 1px var(--soft-hover);
 }
-.comms-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.comms-title h2 {
-  margin-right: auto;
-}
-.comms-head .button {
+:is(.comms-head, .ticket-details) .button {
   padding: 6px 14px;
   font-size: 14px;
 }
-.comms-head .buttons {
+:is(.comms-head, .ticket-details) .buttons {
   margin-top: 12px;
 }
-.comms-head h3 {
+:is(.comms-head, .ticket-details) > h3 {
   margin-top: 8px;
   color: var(--ink);
   font-weight: 600;
@@ -43,7 +35,7 @@
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.comms-head .problem {
+:is(.comms-head, .ticket-details) .problem {
   padding-top: 8px;
 }
 .ticket-step {

@@ -33,12 +33,12 @@ describe('chooseRequest', () => {
   it('makes a ticket of what whoever starts gets, also while it works', () => {
     const free = board('backend', 'working');
     const busy = board('translator', 'working');
-    expect(chooseRequest('translator', null, free, flow).kind).toBe('ticket');
-    expect(chooseRequest('translator', null, busy, flow).kind).toBe('ticket');
+    expect(chooseRequest('translator', free, flow).kind).toBe('ticket');
+    expect(chooseRequest('translator', busy, flow).kind).toBe('ticket');
   });
   it('answers whoever starts when it waits for you', () => {
     const waiting = board('translator', 'yours');
-    expect(chooseRequest('translator', null, waiting, flow)).toEqual(message);
+    expect(chooseRequest('translator', waiting, flow)).toEqual(message);
     const asking = board('translator', 'working', [
       {
         ticket: 7,
@@ -46,22 +46,17 @@ describe('chooseRequest', () => {
         ask: { id: 'a', kind: 'plan', plan: '' },
       },
     ]);
-    expect(chooseRequest('translator', null, asking, flow)).toEqual(message);
-  });
-  it('talks about the ticket you opened', () => {
-    const busy = board('translator', 'working');
-    const selected = { kind: 'ticket', id: 7 } as const;
-    expect(chooseRequest('translator', selected, busy, flow)).toEqual(message);
+    expect(chooseRequest('translator', asking, flow)).toEqual(message);
   });
   it('messages the ticket of an agent that is on one', () => {
     for (const state of ['working', 'yours'] as const) {
       const now = board('backend', state);
-      expect(chooseRequest('backend', null, now, flow)).toEqual(message);
+      expect(chooseRequest('backend', now, flow)).toEqual(message);
     }
   });
   it('opens a chat with a free agent and with Claude', () => {
     const now = board('backend', 'waiting');
-    expect(chooseRequest('backend', null, now, flow).kind).toBe('chat');
-    expect(chooseRequest(CLAUDE, null, now, flow).kind).toBe('chat');
+    expect(chooseRequest('backend', now, flow).kind).toBe('chat');
+    expect(chooseRequest(CLAUDE, now, flow).kind).toBe('chat');
   });
 });

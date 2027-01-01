@@ -28,6 +28,7 @@ import { createRemote } from './createRemote';
 import { createTailscale } from './createTailscale';
 
 import type { BoardSchema } from '~shared/board';
+import type { OfficeEvent } from '~shared/contract';
 
 const HOST = 'den.tail1.ts.net:8443';
 const HOME = { host: HOST, origin: `https://${HOST}` };
@@ -425,6 +426,70 @@ describe('createRemote', () => {
     const sent = toEvent(toBoard(SHOP, 2));
     await vi.waitFor(() => expect(heard.text).toBe(PING + sent));
     expect(logged).toHaveBeenCalledOnce();
+  });
+
+  describe('with chats', () => {
+    const toText = (seq: number): OfficeEvent => ({
+      ...{ seq, chatId: 'a', kind: 'text', data: { text: `${seq}` } },
+    });
+    const toStart = (seq: number): OfficeEvent => ({
+      ...{ seq, chatId: 'a', kind: 'started' },
+    });
+    const format = (...events: OfficeEvent[]) =>
+      events
+        .map((event) => `event: chat\ndata: ${JSON.stringify(event)}\n\n`)
+        .join('');
+
+    it('sends every event of trusted projects, in order', async () => {
+      await remote.turn(true);
+      await remote.tellChat(toStart(1), SHOP);
+      expect(listTrusted).not.toHaveBeenCalled();
+
+      const heard = await listen(await pair());
+      let finish = (_: string[]) => {};
+      listTrusted.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+      );
+      const all = remote.tellChat(toStart(2), SHOP);
+      remote.tellChat(toText(3), SHOP);
+      remote.tellChat(toText(4), BLOG);
+      remote.tellChat(toText(5), SHOP);
+      remote.tellChat(toStart(6), SHOP);
+      finish([SHOP]);
+      await all;
+      const sent = format(toStart(2), toText(3), toText(5), toStart(6));
+      await vi.waitFor(() => expect(heard.text).toBe(PING + sent));
+    });
+
+    it('does not check again for every word, but does for a new phone', async () => {
+      await remote.turn(true);
+      const heard = await listen(await pair());
+      for (const seq of [1, 2, 3]) await remote.tellChat(toText(seq), SHOP);
+      expect(listTrusted).toHaveBeenCalledTimes(1);
+      await remote.tellChat(toStart(4), SHOP);
+      expect(listTrusted).toHaveBeenCalledTimes(2);
+      await listen(await pair());
+      listTrusted.mockResolvedValue([]);
+      await remote.tellChat(toText(5), SHOP);
+      expect(listTrusted).toHaveBeenCalledTimes(3);
+      const sent = format(toText(1), toText(2), toText(3), toStart(4));
+      await vi.waitFor(() => expect(heard.text).toBe(PING + sent));
+    });
+
+    it('skips what it could not check, and checks the next word again', async () => {
+      await remote.turn(true);
+      const heard = await listen(await pair());
+      await remote.tellChat(toText(1), SHOP);
+      listTrusted.mockRejectedValueOnce(new Error('no file'));
+      await remote.tellChat(toStart(2), SHOP);
+      await remote.tellChat(toText(3), SHOP);
+      const sent = format(toText(1), toText(3));
+      await vi.waitFor(() => expect(heard.text).toBe(PING + sent));
+      expect(logged).toHaveBeenCalledOnce();
+      expect(listTrusted).toHaveBeenCalledTimes(3);
+    });
   });
 
   it('sends a ping every 15 seconds, until the phone is gone', async () => {

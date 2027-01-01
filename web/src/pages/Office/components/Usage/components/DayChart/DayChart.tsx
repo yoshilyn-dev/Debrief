@@ -15,7 +15,9 @@ const IN_POPUP = 3;
 const WEEK = 7;
 
 type Props = {
-  days: UsageSchema['days'];
+  /** Undefined while they load. */
+  days: UsageSchema['days'] | undefined;
+  isUpdating: boolean;
   projects: UsedProject[];
   /** Those in the legend, with their tokens of all these days. */
   makers: (UsageMaker & { tokens: number })[];
@@ -24,19 +26,21 @@ type Props = {
 };
 
 export const DayChart = (props: Props) => {
-  const { days, projects, makers, marked, now } = props;
+  const { days = [], isUpdating, projects, makers, marked, now } = props;
   const [hovered, setHovered] = useState<number | null>(null);
 
   const project = projects.find(({ path }) => path === marked);
-  const most = Math.max(...days.map(({ tokens }) => tokens));
+  const most = Math.max(0, ...days.map(({ tokens }) => tokens));
   const step = most ? chooseStep(most) : 0;
   const toHeight = (tokens: number) =>
     `${most ? (tokens / (most * HEADROOM)) * 100 : 0}%`;
   const lines = step
     ? Array.from({ length: Math.floor(most / step) }, (_, i) => step * (i + 1))
     : [];
-  const caption = describeDays(days, now, project);
-  const totals = makers
+  const caption = props.days
+    ? describeDays(days, now, project)
+    : 'Counting your tokens.';
+  const totals = (props.days ? makers : [])
     .map(({ name, tokens }) => `${name} ${formatTokens(tokens)}`)
     .join(', ');
   const open = hovered === null ? undefined : days[hovered];
@@ -49,7 +53,7 @@ export const DayChart = (props: Props) => {
 
   return (
     <section className='usage-days'>
-      <h2>Last 30 days</h2>
+      <h2>Last 30 days {isUpdating && <small>Updating</small>}</h2>
       <p>{caption}</p>
       {makers.length > 0 && (
         <ul className='usage-legend'>

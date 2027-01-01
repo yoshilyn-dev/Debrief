@@ -85,7 +85,10 @@ export const ForYou = ({
   const addProject = (about: string, path: string) =>
     boards.length > 1 ? `${about}, ${nameProject(path)}` : about;
   const isOpen = (path: string, ticket: number) =>
-    screen?.project === path && screen.ticket === ticket;
+    screen !== undefined &&
+    screen.kind !== 'chat' &&
+    screen.project === path &&
+    screen.ticket === ticket;
   const openTicket = (path: string, ticket: number) =>
     onOpen({ kind: 'ticket', project: path, ticket });
 

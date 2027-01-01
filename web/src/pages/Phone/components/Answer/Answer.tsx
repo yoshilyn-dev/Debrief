@@ -4,17 +4,20 @@ import { QuestionAsk } from '../../../Office/components/Chat/components/Question
 
 import { Markdown } from '~/components/Markdown/Markdown';
 import { Problem } from '~/components/Problem/Problem';
-import { useBoardQuery } from '~/hooks/queries/boardQueries';
 import { useAnswerAsk } from '~/hooks/queries/chatQueries';
 import { useConnection } from '~/hooks/useConnection';
 import { explainError } from '~/utils/explainError';
 import type { AskSchema, RequestPayload } from '~shared/contract';
 
-type Props = { project: string; ask: AskSchema; who: string };
+type Props = {
+  ask: AskSchema;
+  who: string;
+  /** Looks again if it still waits for an answer. */
+  checkWaiting: () => Promise<boolean>;
+};
 
-export const Answer = ({ project, ask, who }: Props) => {
+export const Answer = ({ ask, who, checkWaiting }: Props) => {
   const { status } = useConnection();
-  const { refetch } = useBoardQuery(project);
   const { mutateAsync } = useAnswerAsk();
   const [isBusy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -26,8 +29,7 @@ export const Answer = ({ project, ask, who }: Props) => {
       await mutateAsync({ askId: ask.id, ...reply });
     } catch (error) {
       // Answered somewhere else already, and then this card just goes away.
-      const { data: board } = await refetch();
-      if (!board?.asks.some((each) => each.ask.id === ask.id)) return;
+      if (!(await checkWaiting())) return;
       setProblem(explainError(error));
       setBusy(false);
     }

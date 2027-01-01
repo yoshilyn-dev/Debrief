@@ -1,7 +1,7 @@
 import type { SaidSchema } from '~shared/board';
 
-export type Selected =
-  { kind: 'ticket'; id: number } | { kind: 'agent'; name: string } | null;
+export type SelectedAgent = { kind: 'agent'; name: string } | null;
+export type Selected = { kind: 'ticket'; id: number } | SelectedAgent;
 
 export const filterSaid = (
   said: SaidSchema[],

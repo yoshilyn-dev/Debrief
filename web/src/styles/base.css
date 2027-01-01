@@ -34,7 +34,7 @@
 }
 /* The board is always dark, and these stand on it. */
 :root[data-theme="dark"],
-.board :is(.project-changes, .job-side, .prompt) {
+.board :is(.project-changes, .job-side, .prompt, .ticket-panel) {
   color-scheme: dark;
   --ink: #f2f2ef;
   --ink-hover: #cfcfca;
@@ -139,7 +139,7 @@ canvas,
   background: var(--on);
   color: var(--ink);
 }
-.board :is(.project-changes, .job-side) ::selection {
+.board :is(.project-changes, .job-side, .ticket-panel) ::selection {
   background: var(--ink);
   color: var(--on);
 }

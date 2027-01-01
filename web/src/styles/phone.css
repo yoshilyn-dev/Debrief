@@ -214,6 +214,13 @@ li:has(> a, > p > a):where(.phone .prose *) {
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
+.phone-chat-head h1 {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 20px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .phone-home > .phone-head h1 {
   flex-shrink: 0;
   flex-basis: auto;
@@ -221,6 +228,9 @@ li:has(> a, > p > a):where(.phone .prose *) {
 }
 .phone-icon:where(.phone-head > :first-child) {
   margin-left: -6px;
+}
+.problem:where(.phone-chat-head ~ *) {
+  padding: 0 calc(var(--side) + 4px) 10px;
 }
 .phone-choose {
   max-width: 45%;
@@ -286,6 +296,31 @@ li:has(> a, > p > a):where(.phone .prose *) {
 .phone-tab > :first-child {
   flex: 1;
   min-height: 0;
+}
+.phone-tab > .phone-find {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 0 var(--side) 8px;
+}
+.phone-find input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.phone-find input::placeholder {
+  color: var(--quiet);
+}
+.phone-find input::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+.phone-page > .feed {
+  flex: 1;
 }
 .phone-scroll {
   flex: 1;
@@ -355,6 +390,9 @@ li:has(> a, > p > a):where(.phone .prose *) {
 .phone-card .ask {
   padding: 0;
   background: none;
+}
+.phone-card > .ask:first-child {
+  padding-top: 8px;
 }
 .phone-card .ask h3,
 .phone-card .ask legend {
@@ -464,7 +502,7 @@ li + li > .phone-row {
 .phone-ink .mascot {
   flex: none;
 }
-.phone-row > :nth-child(2) {
+.phone-row > :not(.mascot, .phone-number) {
   flex: 1;
   min-width: 0;
 }
@@ -481,6 +519,10 @@ li + li > .phone-row {
   color: var(--quiet);
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+.phone-row strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 .phone-row .phone-number {
   color: var(--quiet);
@@ -526,6 +568,7 @@ li + li > .phone-row {
 }
 .phone-choice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 0 0 8px 4px;
@@ -535,6 +578,16 @@ li + li > .phone-row {
 .phone-choice .phone-choose {
   flex: 0 1 auto;
   max-width: 70%;
+}
+.phone-pair {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+.phone-pair > .phone-choose {
+  max-width: none;
 }
 .phone-say:not(:focus-within, .filled) .phone-choice {
   display: none;
@@ -715,6 +768,19 @@ li + li > .phone-row {
 }
 .phone .said-note {
   padding-left: calc(var(--avatar) + 10px);
+}
+.phone .step {
+  padding-block: 14px;
+}
+.phone .steps .change span {
+  width: auto;
+  padding-left: 2ch;
+  overflow-wrap: anywhere;
+  text-indent: -2ch;
+  white-space: pre-wrap;
+}
+.status:where(.phone *) {
+  padding: 0 4px;
 }
 .you:where(.phone *) {
   --on: #f2f2ef;

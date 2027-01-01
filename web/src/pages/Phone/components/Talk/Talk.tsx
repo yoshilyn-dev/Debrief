@@ -14,7 +14,9 @@ import {
 import { useKeptText } from '~/hooks/useKeptText';
 import type { Screen } from '~/hooks/useScreens';
 import { useSteadyClicks } from '~/hooks/useSteadyClicks';
+import { useStored } from '~/hooks/useStored';
 import type { LoadedBoard } from '~/utils/addTickets';
+import { listChoices } from '~/utils/listChoices';
 import type { Need } from '~/utils/listNeeds';
 import { listReceivers } from '~/utils/listReceivers';
 import type { ChatItem } from '~shared/contract';
@@ -51,11 +53,17 @@ export const Talk = ({ board, needs, onOpen }: Props) => {
   ];
   const chosen = options.find(({ value }) => value === to)?.name;
 
+  const [lastWay, setLastWay] = useStored<string>(`phone-route ${project}`);
+  const ways = to === NEW ? listChoices(flow) : [];
+  const way = ways.find(({ value }) => value === lastWay) ?? ways[0];
+
   const send = async (words: string) => {
     if (to === NEW) {
       const { ticket } = await createTicket.mutateAsync({
         project,
         text: words,
+        route: way?.route,
+        agent: way?.agent,
       });
       setPicked(null);
       return `Ticket ${ticket} is on the board.`;
@@ -98,13 +106,26 @@ export const Talk = ({ board, needs, onOpen }: Props) => {
         }
         onSend={send}
       >
-        <span>To</span>
-        <Choose
-          label='Who gets this message'
-          value={to}
-          options={options}
-          onChange={setPicked}
-        />
+        <div className='phone-pair'>
+          <span>To</span>
+          <Choose
+            label='Who gets this message'
+            value={to}
+            options={options}
+            onChange={setPicked}
+          />
+        </div>
+        {way && (
+          <div className='phone-pair'>
+            <span>Route</span>
+            <Choose
+              label='Route'
+              value={way.value}
+              options={ways}
+              onChange={setLastWay}
+            />
+          </div>
+        )}
       </SayBox>
     </>
   );

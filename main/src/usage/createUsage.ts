@@ -1,30 +1,28 @@
-import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
-import { addUpTokens, DAYS } from './addUpTokens';
-import { createChatReader } from './createChatReader';
-import { createGeminiChats } from './createGeminiChats';
-import { createProjectFinder } from './createProjectFinder';
+import { share } from '../share';
+
+import { listGeminiChats, type TalkPlace } from './createGeminiChats';
 import { readSpans } from './readSpans';
-import { readTokens } from './readTokens';
 
-import type { UsageSchema } from '~shared/contract';
+import type { LimitsSchema, UsageSchema } from '~shared/contract';
 
-const DAY = 86_400_000;
 const PATIENCE = 10_000;
 /** `agy` needs 8 to 16 seconds. */
 const GEMINI_PATIENCE = 30_000;
 
-type Limits = UsageSchema['limits'];
+type Limits = LimitsSchema | 'failed' | null;
 
 type Props = {
-  folder: string;
+  readChats: (talks: TalkPlace[]) => Promise<UsageSchema>;
+  /** The chats of Antigravity that Debrief saved. */
+  listTalks: () => Promise<Record<string, TalkPlace>>;
   /** Null without Claude. */
   askLimits: () => Promise<unknown>;
-  gemini: Parameters<typeof createGeminiChats>[0] & {
+  gemini: {
+    folder: string;
     /** Null when it is off or not signed in. */
-    askLimits: () => Promise<Limits['claude']>;
+    askLimits: () => Promise<LimitsSchema | null>;
   };
 };
 
@@ -34,36 +32,39 @@ const waitFor = <T>(work: Promise<T>, patience: number, late: T) =>
     () => late
   );
 
-export const createUsage = ({ folder, askLimits, gemini }: Props) => {
-  const readClaude = createChatReader(readTokens);
-  const readGemini = createGeminiChats(gemini);
+export const createUsage = (props: Props) => {
+  const { readChats, listTalks, askLimits, gemini } = props;
 
-  const readChats = async (since: number) => {
-    const files = await readdir(folder, { recursive: true }).catch(() => []);
-    const chats = files.filter((each) => each.endsWith('.jsonl'));
-    return readClaude(
-      chats.map((each) => join(folder, each)),
-      since
+  const readTokens = async () => {
+    const talks = Object.values(await listTalks());
+    // The rest of a talk is not for the worker.
+    return readChats(
+      talks.map(({ conversation, project }) => ({ conversation, project }))
     );
   };
 
-  const readLimits = async () => {
+  const readClaude = async () => {
     const usage = await askLimits();
     return usage === null ? null : readSpans(usage);
   };
 
-  return async (now = Date.now()): Promise<UsageSchema> => {
-    const since = now - (DAYS + 1) * DAY;
-    const [claude, google, spent, chats] = await Promise.all([
-      waitFor<Limits['claude']>(readLimits(), PATIENCE, readSpans(null)),
-      waitFor<Limits['gemini']>(gemini.askLimits(), GEMINI_PATIENCE, 'failed'),
-      readChats(since),
-      readGemini(since),
+  const readGemini = async () => {
+    const [limits, { isFailed }] = await Promise.all([
+      gemini.askLimits(),
+      listGeminiChats(gemini.folder),
     ]);
-    const all = [...spent, ...chats.spent];
-    return {
-      limits: { claude, gemini: google && chats.isFailed ? 'failed' : google },
-      ...addUpTokens(all, now, createProjectFinder()),
-    };
+    return limits && isFailed ? 'failed' : limits;
+  };
+
+  return {
+    readTokens: share(readTokens),
+    readLimits: {
+      claude: share(() =>
+        waitFor<Limits>(readClaude(), PATIENCE, readSpans(null))
+      ),
+      antigravity: share(() =>
+        waitFor<Limits>(readGemini(), GEMINI_PATIENCE, 'failed')
+      ),
+    },
   };
 };

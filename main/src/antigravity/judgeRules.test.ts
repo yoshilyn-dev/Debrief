@@ -70,6 +70,17 @@ it('reads paths like Claude Code', () => {
   expect(judge({ deny }, 'Grep', search)).toBe('ask');
 });
 
+it('asks about a script only when it names what you asked for', () => {
+  const ask = ['Bash(git push:*)'];
+  const script = (text: string) => run(`@'\n${text}\n'@ | node`);
+  expect(judge({ ask }, 'PowerShell', script('1'))).toBeNull();
+  expect(judge({ ask }, 'PowerShell', script("x('git push')"))).toBe('ask');
+  expect(judge({ ask }, 'PowerShell', script("x('git', ['push'])"))).toBe(
+    'ask'
+  );
+  expect(judge({ deny: ask }, 'PowerShell', script('1'))).toBe('ask');
+});
+
 it('asks for a rule it can’t read, and never allows with one', () => {
   expect(judge({ deny: ['Bash(git'] }, 'PowerShell', run('ls'))).toBe('ask');
   expect(judge({ allow: ['Bash(ls'] }, 'PowerShell', run('ls'))).toBeNull();

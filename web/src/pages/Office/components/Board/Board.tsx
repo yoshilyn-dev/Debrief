@@ -9,6 +9,7 @@ import { LimitNote } from './components/LimitNote/LimitNote';
 import { NoTeam } from './components/NoTeam/NoTeam';
 import { StepTickets } from './components/StepTickets/StepTickets';
 import { Ticket } from './components/Ticket/Ticket';
+import { TicketPanel } from './components/TicketPanel/TicketPanel';
 import { useCheer } from './hooks/useCheer';
 import { useMail } from './hooks/useMail';
 
@@ -24,7 +25,7 @@ import { findAgentOn } from '~/utils/findAgentOn';
 import type { BoardTicket } from '~/utils/findTicketOf';
 import { formatUntil } from '~/utils/formatUntil';
 import { hasTeam } from '~/utils/hasTeam';
-import type { SaidSchema } from '~shared/board';
+import type { SaidSchema, TicketSchema } from '~shared/board';
 import { isResting } from '~shared/isResting';
 import { DONE } from '~shared/steps';
 
@@ -36,6 +37,9 @@ type Props = {
   selected: Selected;
   onSelect: (selected: Selected) => void;
   onReplay: (ticket: number) => void;
+  onRun: (run: TicketSchema['runs'][number], ticket: number) => void;
+  onChanges: (ticket: number) => void;
+  onAnswered: () => void;
   onSetup: () => void;
 };
 
@@ -44,6 +48,9 @@ export const Board = ({
   selected,
   onSelect,
   onReplay,
+  onRun,
+  onChanges,
+  onAnswered,
   onSetup,
 }: Props) => {
   const box = useRef<HTMLElement>(null);
@@ -155,8 +162,20 @@ export const Board = ({
   };
   const all = board.steps.reduce((sum, { count }) => sum + count, 0);
   const open = all - (done ?? 0);
+  const find = (what: string) => box.current?.querySelector<HTMLElement>(what);
+  const close = () => {
+    // The panel would take the focus away with it.
+    if (selected?.kind === 'ticket' && find('.ticket-panel:focus-within')) {
+      find(`[data-key="ticket ${selected.id}"]`)?.focus({
+        preventScroll: true,
+      });
+    }
+    onSelect(null);
+  };
   const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && selected) onSelect(null);
+    if (event.key !== 'Escape' || !selected) return;
+    // The question closes itself with this key.
+    if (!find('.ticket-panel .ask-swarm')) close();
   };
 
   return (
@@ -184,36 +203,51 @@ export const Board = ({
         counts={{ open, done: done ?? 0 }}
         onView={setView}
       />
-      {view === 'open' && open === 0 ? (
-        <div className='no-team'>
-          <Mascot name='claude' pose='sleep' scale={3} />
-          <h2>{all ? 'No open tickets' : 'No tickets yet'}</h2>
-          <p>
-            {all > 0 && 'All your tickets are done, and are under Done now. '}
-            Type what you want in Live comms to start. It becomes a ticket, and
-            you watch it move here.
-          </p>
-        </div>
-      ) : view === 'open' ? (
-        <Stage
-          steps={steps}
-          lit={(id) =>
-            findStep(id)?.tickets.some((ticket) =>
-              findAgentOn(ticket, board)
-            ) ?? false
-          }
-          renderTitle={({ id, name }) => (
-            <>
-              {name} <span className='count'>{findStep(id)?.count || ''}</span>
-            </>
-          )}
-          renderStep={renderStep}
-        />
-      ) : (
-        <Motion className='done-view'>
-          {done ? renderStep(DONE) : <p>Nothing is done yet.</p>}
-        </Motion>
-      )}
+      <div className='board-view'>
+        {view === 'open' && open === 0 ? (
+          <div className='no-team'>
+            <Mascot name='claude' pose='sleep' scale={3} />
+            <h2>{all ? 'No open tickets' : 'No tickets yet'}</h2>
+            <p>
+              {all > 0 && 'All your tickets are done, and are under Done now. '}
+              Type what you want in Live comms to start. It becomes a ticket,
+              and you watch it move here.
+            </p>
+          </div>
+        ) : view === 'open' ? (
+          <Stage
+            steps={steps}
+            lit={(id) =>
+              findStep(id)?.tickets.some((ticket) =>
+                findAgentOn(ticket, board)
+              ) ?? false
+            }
+            renderTitle={({ id, name }) => (
+              <>
+                {name}{' '}
+                <span className='count'>{findStep(id)?.count || ''}</span>
+              </>
+            )}
+            renderStep={renderStep}
+          />
+        ) : (
+          <Motion className='done-view'>
+            {done ? renderStep(DONE) : <p>Nothing is done yet.</p>}
+          </Motion>
+        )}
+        {selected?.kind === 'ticket' && (
+          <TicketPanel
+            project={project}
+            steps={steps}
+            id={selected.id}
+            copies={board.copies}
+            onRun={onRun}
+            onChanges={onChanges}
+            onAnswered={onAnswered}
+            onClose={close}
+          />
+        )}
+      </div>
     </section>
   );
 };

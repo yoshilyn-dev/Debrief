@@ -31,7 +31,8 @@ import type {
 } from '~shared/contract';
 import type { Maker } from '~shared/makers';
 
-const LONGEST_FIRST = 300;
+export const LONGEST_FIRST = 300;
+const KEPT = 3000;
 const SAVED_CHATS = join(CLAUDE_FOLDER, 'projects');
 const TICKET_COPY = /[\\/]\.claude[\\/]worktrees[\\/]office-\d+/i;
 
@@ -46,6 +47,8 @@ const titleOf = ({ summary, firstPrompt }: SDKSessionInfo) =>
 const readTalk = async (talk: Talk) =>
   readTranscript(await readFile(talk.transcript, 'utf8').catch(() => ''), talk);
 
+type Run = { chats: Promise<ChatSummarySchema[]>; until: number };
+
 type Props = {
   findTalk: (chatId: string) => Promise<Talk | undefined>;
   /** The chats of Antigravity, by the id Debrief has for them. */
@@ -55,7 +58,11 @@ type Props = {
 };
 
 export const createHistory = ({ findTalk, listTalks }: Props) => {
-  const list = async (): Promise<ChatSummarySchema[]> => {
+  let run: Run | undefined;
+  /** Those that just started. Their file can still be missing. */
+  const added = new Map<string, ChatSummarySchema>();
+
+  const readList = async (): Promise<ChatSummarySchema[]> => {
     const [sessions, talks] = await Promise.all([listSessions(), listTalks()]);
     // Windows saves one folder with and without capitals. Keep one spelling.
     const spelling = new Map<string, string>();
@@ -94,6 +101,40 @@ export const createHistory = ({ findTalk, listTalks }: Props) => {
       ];
     });
     return [...chats, ...others].toSorted((a, b) => b.lastUsed - a.lastUsed);
+  };
+
+  /** Reading them all takes long, so requests at the same moment share it. */
+  const share = () => {
+    if (run && performance.now() < run.until) return run.chats;
+    const next: Run = { chats: readList(), until: Number.POSITIVE_INFINITY };
+    run = next;
+    next.chats.then(
+      () => {
+        next.until = performance.now() + KEPT;
+      },
+      () => {
+        next.until = 0;
+      }
+    );
+    return next.chats;
+  };
+
+  const list = async (): Promise<ChatSummarySchema[]> => {
+    const chats = await share();
+    for (const { id } of chats) added.delete(id);
+    if (!added.size) return chats;
+    return [...added.values(), ...chats].toSorted(
+      (a, b) => b.lastUsed - a.lastUsed
+    );
+  };
+
+  /** The next list reads again, also when an older run is still busy. */
+  const forget = () => {
+    run = undefined;
+  };
+
+  const addNew = (chat: ChatSummarySchema) => {
+    if (!isLeftOut(chat.project)) added.set(chat.id, chat);
   };
 
   const findTitle = async (id: string, project: string) => {
@@ -193,5 +234,8 @@ export const createHistory = ({ findTalk, listTalks }: Props) => {
     };
   };
 
-  return { list, read, readSaid, readUntold, findTitle, findEnd, readNew };
+  return {
+    ...{ list, forget, addNew, read, readSaid, readUntold },
+    ...{ findTitle, findEnd, readNew },
+  };
 };

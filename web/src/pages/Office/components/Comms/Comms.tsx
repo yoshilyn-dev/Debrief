@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { type RefObject, useCallback, useMemo, useRef, useState } from 'react';
 
 import { Feed } from '../Chat/components/Feed/Feed';
 
@@ -6,18 +6,15 @@ import { AgentHead } from './components/AgentHead/AgentHead';
 import { Line } from './components/Line/Line';
 import { Needs } from './components/Needs/Needs';
 import { Say } from './components/Say/Say';
-import { TicketHead } from './components/TicketHead/TicketHead';
 
-import { Problem } from '~/components/Problem/Problem';
-import { useBoardQuery, useTicketQuery } from '~/hooks/queries/boardQueries';
+import { useBoardQuery } from '~/hooks/queries/boardQueries';
 import { useSetupQuery } from '~/hooks/queries/setupQueries';
 import { useFindMaker } from '~/hooks/useFindMaker';
-import { addOpenTicket } from '~/utils/addOpenTicket';
 import { chooseAgentPose } from '~/utils/chooseAgentPose';
 import { chooseMascot } from '~/utils/chooseMascot';
-import { filterSaid, type Selected } from '~/utils/filterSaid';
+import { filterSaid, type SelectedAgent } from '~/utils/filterSaid';
 import { listCrew } from '~/utils/listCrew';
-import type { SaidSchema, TicketSchema } from '~shared/board';
+import type { SaidSchema } from '~shared/board';
 import type { ChatItem } from '~shared/contract';
 import { nameAgent } from '~shared/nameAgent';
 
@@ -28,38 +25,30 @@ const MOST_HINTS = 60;
 
 type Props = {
   project: string;
-  selected: Selected;
+  selected: SelectedAgent;
   hints: string[];
-  onSelect: (selected: Selected) => void;
+  input: RefObject<HTMLTextAreaElement>;
+  onSelect: (selected: SelectedAgent) => void;
   onChat: (chatId: string) => void;
-  onRun: (run: TicketSchema['runs'][number], ticket: number) => void;
   onChanges: (ticket: number) => void;
   onEdit: (agent: string) => void;
 };
 
 export const Comms = ({
   project,
-  selected: chosen,
+  selected,
   hints,
+  input,
   onSelect,
   onChat,
-  onRun,
   onChanges,
   onEdit,
 }: Props) => {
-  const { data: loaded } = useBoardQuery(project);
-  const { data: ticket, ...opened } = useTicketQuery(
-    project,
-    chosen?.kind === 'ticket' ? chosen.id : undefined
-  );
-  const board = loaded && addOpenTicket(loaded, ticket);
+  const { data: board } = useBoardQuery(project);
   const { data: setup } = useSetupQuery(project);
   const findMakerOf = useFindMaker();
-  const input = useRef<HTMLTextAreaElement>(null);
   const [most, setMost] = useState(AT_ONCE);
   const said = board?.said ?? NOTHING_SAID;
-  const isGone = ticket === null;
-  const selected = isGone ? null : chosen;
   const shown = useMemo(() => filterSaid(said, selected), [said, selected]);
 
   const read = useRef<Set<string>>();
@@ -80,7 +69,7 @@ export const Comms = ({
     return <section className='comms' aria-label='Live comms' />;
   }
 
-  const agent = selected?.kind === 'agent' ? selected.name : undefined;
+  const agent = selected?.name;
   const file = setup.agents.find(({ name }) => name === agent);
   const showAll = () => onSelect(null);
   const last = shown.at(-1)?.id;
@@ -88,26 +77,6 @@ export const Comms = ({
 
   return (
     <section className='comms' aria-label='Live comms'>
-      {ticket && (
-        <TicketHead
-          key={ticket.id}
-          project={project}
-          steps={flow.steps}
-          ticket={ticket}
-          copies={board.copies}
-          onRun={(run) => onRun(run, ticket.id)}
-          onChanges={() => onChanges(ticket.id)}
-          onAnswered={goOn}
-          onShowAll={showAll}
-        />
-      )}
-      {opened.error && !ticket && (
-        <Problem
-          text='The ticket could not be opened.'
-          error={opened.error}
-          onRetry={opened.refetch}
-        />
-      )}
       {agent && (
         <AgentHead
           agent={agent}

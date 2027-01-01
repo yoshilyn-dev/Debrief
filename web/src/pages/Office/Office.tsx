@@ -44,6 +44,7 @@ import type {
 import { TABS, type Tab } from '~/constants/tabs';
 import {
   useAccountQuery,
+  useFreshModels,
   useGeminiAccountQuery,
   useModelsQuery,
 } from '~/hooks/queries/accountQueries';
@@ -64,6 +65,7 @@ import type { SetupSelected } from '~/utils/keepSelected';
 import type { JumpRow } from '~/utils/listJumps';
 import { nameFolder } from '~/utils/nameFolder';
 import type { SetupWay, SetupWays } from '~/utils/setupWays';
+import type { TicketSchema } from '~shared/board';
 import type { SetupPartSchema } from '~shared/contract';
 
 const USUAL_SHARE = 46;
@@ -89,7 +91,8 @@ export const Office = () => {
   useBoardEvents();
   const [dark, setDark] = useDarkMode();
   // Asked for early, because the first message has to say which model it wants.
-  useModelsQuery();
+  const models = useModelsQuery();
+  useFreshModels(models.isFetched);
   const account = useAccountQuery();
   const isWithoutClaude = account.data?.plan === null;
   const gemini = useGeminiAccountQuery(isWithoutClaude);
@@ -127,6 +130,7 @@ export const Office = () => {
   const box = useRef<HTMLDivElement>(null);
   const chatCount = useRef(0);
   const tryButton = useRef<HTMLButtonElement>(null);
+  const messageBox = useRef<HTMLTextAreaElement>(null);
 
   useEffect(
     () =>
@@ -169,8 +173,11 @@ export const Office = () => {
     () => projects.data?.filter((project) => project.trusted) ?? [],
     [projects.data]
   );
-  const project =
-    trusted.find(({ path }) => path === lastProject)?.path ?? trusted[0]?.path;
+  // The list can take a while, and the main process checks the folder itself.
+  const project = projects.isPending
+    ? (lastProject ?? undefined)
+    : (trusted.find(({ path }) => path === lastProject)?.path ??
+      trusted[0]?.path);
   const tab =
     chosenTab ?? (project || projects.isPending ? 'board' : 'projects');
   const hasTalk = tab === 'board' || tab === 'changes';
@@ -208,6 +215,16 @@ export const Office = () => {
   const showView = (next: View) => {
     setTalk('comms');
     setView(next);
+  };
+  const showRun = (
+    { agent, chatId }: TicketSchema['runs'][number],
+    ticket: number
+  ) => setView({ kind: 'run', agent, chatId, ticket });
+  const showChanges = (ticket: number) => setView({ kind: 'changes', ticket });
+  const goToMessage = () => {
+    // Not `showView`: an answer can be late, and you may be in Chats by then.
+    flushSync(() => setView(COMMS));
+    messageBox.current?.focus();
   };
   const readChat = (project: string, chatId: string | null) => {
     setListed(false);
@@ -363,6 +380,9 @@ export const Office = () => {
                 selected={hasComms ? selected : null}
                 onSelect={select}
                 onReplay={(ticket) => showView({ kind: 'replay', ticket })}
+                onRun={showRun}
+                onChanges={showChanges}
+                onAnswered={goToMessage}
                 onSetup={() => openSetup(null)}
               />
               <Jobs
@@ -482,14 +502,12 @@ export const Office = () => {
             <Comms
               key={project}
               project={project}
-              selected={selected}
+              selected={selected?.kind === 'agent' ? selected : null}
               hints={hints}
+              input={messageBox}
               onSelect={select}
               onChat={(chatId) => setView({ kind: 'chat', chatId })}
-              onRun={({ agent, chatId }, ticket) =>
-                setView({ kind: 'run', agent, chatId, ticket })
-              }
-              onChanges={(ticket) => setView({ kind: 'changes', ticket })}
+              onChanges={showChanges}
               onEdit={(name) => openSetup({ kind: 'agent', name })}
             />
           )}

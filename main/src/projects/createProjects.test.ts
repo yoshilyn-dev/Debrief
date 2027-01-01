@@ -9,9 +9,33 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { createProjects } from './createProjects';
+
+/** Every call of these modules, so also those nobody thought of. */
+const calls = vi.hoisted((): unknown[][] => []);
+const spy = vi.hoisted(
+  () =>
+    async <T extends object>(load: () => Promise<T>) => {
+      const real = await load();
+      const watched = Object.entries(real).map(([name, value]) => {
+        const isPlain = typeof value === 'function' && /^[a-z]/.test(name);
+        if (!isPlain) return [name, value];
+        const call = (...args: unknown[]) => {
+          calls.push([name, ...args]);
+          return value(...args);
+        };
+        return [name, Object.assign(call, value)];
+      });
+      return Object.fromEntries(watched);
+    }
+);
+vi.mock('node:fs', spy);
+vi.mock('node:fs/promises', spy);
+vi.mock('./readGit', spy);
+
+const LINUX = '\\\\wsl.localhost\\x\\y';
 
 const root = mkdtempSync(join(tmpdir(), 'office-projects-'));
 const folder = (name: string) => {
@@ -56,6 +80,33 @@ describe('createProjects', () => {
     const list = await create('one.json').list();
     expect(list).toMatchObject([{ lastUsed: 9, branch: null, changed: null }]);
   });
+  it('lists a folder in Linux without touching it', async () => {
+    const projects = createProjects({
+      file: join(root, 'linux.json'),
+      readTrusted: async () => [LINUX, blog],
+      appData: join(root, 'AppData'),
+      listChats: async () => [
+        chat(LINUX, 5),
+        chat(blog, 3),
+        chat('//wsl.localhost/x/z', 1),
+      ],
+    });
+    await projects.trust('//wsl.localhost/x/z');
+    calls.length = 0;
+    const list = await projects.list();
+    const none = { trusted: true, branch: null, changed: null };
+    expect(list).toMatchObject([
+      { path: LINUX, name: 'y', lastUsed: 5, ...none },
+      { path: blog },
+      { path: '//wsl.localhost/x/z', ...none },
+    ]);
+    expect(await projects.listTrusted()).toContain(LINUX);
+    const seen = JSON.stringify(calls);
+    expect(seen).not.toContain('wsl.localhost');
+    // The other folder shows that the calls are really watched.
+    expect(calls).toContainEqual(['access', blog]);
+    expect(calls).toContainEqual(['readGit', blog]);
+  });
   it('lists the trusted ones, without those you took off', async () => {
     const projects = create('trusted.json');
     await projects.add(shop);
@@ -87,6 +138,8 @@ describe('createProjects', () => {
     await projects.check(join(blog.toUpperCase()));
     await expect(projects.check(shop)).rejects.toThrow('say you trust it');
     expect(await projects.detail(shop)).toMatchObject({ trusted: false });
+    const gone = projects.check(join(blog, 'gone'));
+    await expect(gone).rejects.toThrow('is no longer there');
     await projects.trust(shop);
     await projects.add(shop);
     await projects.check(join(shop, 'src'));

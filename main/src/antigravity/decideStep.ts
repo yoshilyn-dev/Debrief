@@ -10,8 +10,10 @@ import { readRules, readRulesIn } from '../board/readRules';
 import { CLAUDE_FOLDER } from '../claude/claudeFolder';
 import { isInside } from '../isInside';
 
+import { isHarmful } from './isHarmful';
 import { allowsPart, judgeRules, type RuleSet, SHELLS } from './judgeRules';
 import { onlyLooks } from './onlyLooks';
+import { PROTECTED } from './places';
 import type { Step } from './translateStep';
 
 type Props = {
@@ -27,8 +29,6 @@ type Props = {
 type Verdict = PermissionResult;
 
 const EDITS = ['Edit', 'Write'];
-/** An agent could give itself more rights here. */
-const PROTECTED = /[\\/]\.(claude|agents?|gemini|git)([\\/]|$)/i;
 
 const deny = (message: string): Verdict => ({ behavior: 'deny', message });
 const ALLOW: Verdict = { behavior: 'allow' };
@@ -151,8 +151,12 @@ export const decideStep = async (props: Props): Promise<Verdict> => {
     const isClosed = sets.some((set) =>
       [...set.deny, ...set.ask].some((rule) => nameOf(rule) === 'Read')
     );
-    const looks = !isClosed && onlyLooks(String(input.command), folder, isFine);
-    return isOwnCopy || looks ? ALLOW : ask();
+    const command = String(input.command);
+    const isSafe =
+      !isClosed &&
+      (onlyLooks(command, folder, isFine) ||
+        (mode === 'auto' && !isHarmful(command, folder)));
+    return isOwnCopy || isSafe ? ALLOW : ask();
   }
   return ALLOW;
 };

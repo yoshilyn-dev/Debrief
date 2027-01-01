@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import type {
   CanUseTool,
@@ -14,7 +14,7 @@ import type { Link } from '../claude/createClaude';
 import type { createMakers } from '../createMakers';
 
 import type { createAsks } from './createAsks';
-import type { createHistory } from './createHistory';
+import { type createHistory, LONGEST_FIRST } from './createHistory';
 import { describeMissed } from './describeMissed';
 import { describeTrial } from './describeTrial';
 import { makeTitle } from './makeTitle';
@@ -41,13 +41,16 @@ type EventBody = OfficeEvent extends infer E
     : never
   : never;
 
+/** What is left out stays as it is, or is up to Claude Code. */
+type Wish = Partial<HowSchema>;
+
 type Chat = {
   state: ChatState;
   /** Claude Code's own id. It changes when you use `/clear`. */
   sessionId: string;
   saved: boolean;
   agent?: string;
-  how?: HowSchema;
+  how?: Wish;
   link?: Promise<Link>;
   over?: Promise<void>;
   resting: boolean;
@@ -68,7 +71,10 @@ type Chat = {
 type Skills = { text: string; missed: string[] };
 
 type Props = {
-  claude: Pick<Awaited<ReturnType<typeof createMakers>>, 'open' | 'findTalk'>;
+  claude: Pick<
+    Awaited<ReturnType<typeof createMakers>>,
+    'open' | 'findTalk' | 'findUsual'
+  >;
   history: ReturnType<typeof createHistory>;
   asks: ReturnType<typeof createAsks>;
   checkFolder: (path: string) => Promise<void>;
@@ -77,7 +83,8 @@ type Props = {
     project: string,
     name: string
   ) => Promise<{ agent: AgentSchema; skills: Skills }>;
-  emit: (event: OfficeEvent) => void;
+  /** Without a project it is a test chat, which is not for the phone. */
+  emit: (event: OfficeEvent, project: string | null) => void;
 };
 
 type Message = Omit<RequestPayload<'sendMessage'>, 'chatId'>;
@@ -93,6 +100,8 @@ type Trial = {
 const REST_AFTER = 10 * 60_000;
 /** Claude Code runs these itself, so Claude would not read what is with it. */
 const COMMAND = /^\/[\w:-]+(\s|$)/;
+/** What the list of chats shows of it. */
+const LISTED = new Set(['started', 'ended', 'closed', 'title']);
 const TRIAL_OVER = 'This test chat has ended. Start a new one.';
 
 const toMode = (plan: boolean) => (plan ? 'plan' : 'auto');
@@ -144,7 +153,8 @@ export const createChats = (props: Props) => {
     seq += 1;
     const event = { ...body, seq, chatId: chat.state.id } as OfficeEvent;
     chat.state = applyEvent(chat.state, event);
-    emit(event);
+    if (LISTED.has(event.kind)) history.forget();
+    emit(event, chat.trial ? null : chat.state.project);
   };
 
   const close = (chat: Chat, link: Link) => {
@@ -423,15 +433,15 @@ export const createChats = (props: Props) => {
     return link;
   };
 
-  const setHow = async (chat: Chat, how: HowSchema) => {
+  const setHow = async (chat: Chat, wish: Wish) => {
     const link = await chat.link;
-    const { model, effort } = how;
-    if (!link || (chat.how?.model === model && chat.how.effort === effort)) {
+    const { model = chat.how?.model, effort = chat.how?.effort } = wish;
+    if (!link || (chat.how?.model === model && chat.how?.effort === effort)) {
       return;
     }
     await link.query.setModel(model);
-    await link.query.applyFlagSettings({ effortLevel: effort });
-    chat.how = how;
+    if (effort) await link.query.applyFlagSettings({ effortLevel: effort });
+    chat.how = { model, effort };
     const { running } = chat.state;
     if (!running) return;
     tell(chat, { kind: 'running', data: { ...running, effort: null } });
@@ -444,14 +454,26 @@ export const createChats = (props: Props) => {
     tell(chat, { kind: 'plan', data: { plan } });
   };
 
-  const reach = async (chat: Chat, how: HowSchema, plan: boolean) => {
+  /** What a chat that is not open starts with. */
+  const findHow = async ({ state, how }: Chat, wish: Wish): Promise<Wish> => {
+    const { model = how?.model, effort = how?.effort } = wish;
+    if (model || how) return { model, effort };
+    const last =
+      state.maker === 'antigravity'
+        ? (await claude.findTalk(state.id))?.model
+        : await claude.findUsual();
+    const fits = last && findMaker(last) === state.maker;
+    return { model: fits ? last : undefined, effort };
+  };
+
+  const reach = async (chat: Chat, wish: Wish, plan?: boolean) => {
     await chat.link;
     if (chat.resting) await chat.over;
-    await setHow(chat, how);
-    await setPlan(chat, plan);
+    await setHow(chat, wish);
+    if (plan !== undefined) await setPlan(chat, plan);
     if (!chat.link) {
-      chat.how = how;
-      chat.link = connect(chat, plan);
+      chat.how = await findHow(chat, wish);
+      chat.link = connect(chat, plan ?? chat.state.plan);
     }
     const opening = chat.link;
     try {
@@ -465,7 +487,7 @@ export const createChats = (props: Props) => {
     throw new Error(`${who} closed before your message got there. Try again.`);
   };
 
-  const reachInformed = async (chat: Chat, how: HowSchema, plan: boolean) => {
+  const reachInformed = async (chat: Chat, wish: Wish, plan?: boolean) => {
     await catchUp(chat);
     const link = await chat.link;
     if (link && chat.missed.size && !isWorking(chat)) {
@@ -474,7 +496,7 @@ export const createChats = (props: Props) => {
       // A new Claude would know all of it, and in full.
       if (!untold.items.length) close(chat, link);
     }
-    return reach(chat, how, plan);
+    return reach(chat, wish, plan);
   };
 
   /** Its Claude was opened once, and that is the only one it gets. */
@@ -540,11 +562,12 @@ export const createChats = (props: Props) => {
     agent,
     ...message
   }: RequestPayload<'startChat'>) => {
+    const model = message.model ?? (await claude.findUsual()) ?? undefined;
     const id = randomUUID();
     const chat: Chat = {
       ...createChat({
         id,
-        maker: findMaker(message.model),
+        maker: findMaker(model ?? ''),
         project,
         title: makeTitle(message.text),
         items: [],
@@ -552,9 +575,10 @@ export const createChats = (props: Props) => {
         busy: false,
         asks: [],
         running: null,
-        plan: message.plan,
+        plan: message.plan ?? false,
       }),
       agent,
+      how: { model, effort: message.effort },
       saved: false,
     };
     chats.set(id, chat);
@@ -564,6 +588,13 @@ export const createChats = (props: Props) => {
       chats.delete(id);
       throw error;
     }
+    const now = Date.now();
+    history.addNew({
+      ...{ id, title: chat.state.title, project },
+      first: message.text.slice(0, LONGEST_FIRST),
+      projectName: basename(project) || project,
+      ...{ startedAt: now, lastUsed: now },
+    });
     return { chatId: id };
   };
 
@@ -642,6 +673,12 @@ export const createChats = (props: Props) => {
         asking: state.asks.length > 0,
       }));
 
+  /** The project of the chat that asks this. */
+  const findAsking = (askId: string) =>
+    [...chats.values()].find(
+      ({ state, trial }) => !trial && state.asks.some(({ id }) => id === askId)
+    )?.state.project;
+
   /** After `/clear`, one open chat is saved as two. The list shows it once. */
   const isSameChat = (id: string) =>
     [...chats.values()].some(
@@ -673,7 +710,7 @@ export const createChats = (props: Props) => {
     start,
     send: async ({ chatId, ...message }: RequestPayload<'sendMessage'>) => {
       const chat = refuseTrial(await find(chatId));
-      checkMaker(chat, message.model);
+      if (message.model) checkMaker(chat, message.model);
       await sayWith(chat, message);
     },
     setHow: async (chatId: string, how: HowSchema) => {
@@ -692,6 +729,7 @@ export const createChats = (props: Props) => {
     stop,
     read,
     listOpen,
+    findAsking,
     findMood,
     isSameChat,
     closeAll,

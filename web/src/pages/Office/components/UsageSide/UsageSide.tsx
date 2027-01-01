@@ -17,7 +17,7 @@ type Props = {
 };
 
 export const UsageSide = ({ marked, onMark }: Props) => {
-  const { data } = useUsageQuery();
+  const { data, isPending } = useUsageQuery();
   const [table, setTable] = useState(false);
   const projects = useMemo(() => listUsedProjects(data?.days ?? []), [data]);
   const models = useMemo(() => listUsedModels(data?.models ?? []), [data]);
@@ -34,6 +34,7 @@ export const UsageSide = ({ marked, onMark }: Props) => {
   return (
     <section className='detail usage-side' aria-label='Where it went'>
       <h2>Where it went</h2>
+      {isPending && <p>Counting your tokens.</p>}
       {data && !all && (
         <p>
           Your projects will be here once you have talked to Claude or Gemini.

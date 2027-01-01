@@ -130,17 +130,17 @@ const readTold = (): string[] => {
 
 it('asks before a command, but not when the project allows it', async () => {
   const { chats, asks, stepsOf, waitForAsk, finish } = openApp();
-  const { chatId } = await chats.start(say([run('node --version')]));
+  const { chatId } = await chats.start(say([run('npm install --help')]));
   const ask = await waitForAsk(chatId);
-  expect(ask).toMatchObject({ detail: 'node --version', always: null });
+  expect(ask).toMatchObject({ detail: 'npm install --help', always: null });
   asks.answer({ askId: ask.id, choice: 'no' });
   await finish(chatId);
   expect(await stepsOf(chatId)).toMatchObject([{ state: 'stopped' }]);
 
-  const permissions = { allow: ['Bash(node --version)'] };
+  const permissions = { allow: ['Bash(npm install --help)'] };
   const settings = join(project, '.claude/settings.json');
   writeFileSync(settings, JSON.stringify({ permissions }));
-  const steps = [run('node --version'), write('a.txt')];
+  const steps = [run('npm install --help'), write('a.txt')];
   const { chatId: next } = await chats.start(say(steps));
   await finish(next);
   expect(await stepsOf(next)).toMatchObject([

@@ -246,6 +246,34 @@ describe('createConnection', () => {
     expect(ticket).toHaveBeenCalledExactlyOnceWith({ project: 'a', ticket: 3 });
   });
 
+  it('passes on what happens in a chat', async () => {
+    const { connection, streams, goOnline } = open();
+    await goOnline();
+    const listener = vi.fn();
+    const stop = connection.bridge.onEvent(listener);
+    const event = { seq: 1, chatId: 'a', kind: 'started' };
+    streams[0]?.tell('chat', event);
+    stop();
+    streams[0]?.tell('chat', { ...event, seq: 2 });
+    expect(listener).toHaveBeenCalledExactlyOnceWith(event);
+  });
+
+  it('may use chats, but not change how they run', async () => {
+    const { request, send, goOnline } = open();
+    await goOnline();
+    send.mockClear();
+    await request('setChatModel', { chatId: 'a', model: 'b', effort: 'high' });
+    await request('setChatPlan', { chatId: 'a', plan: true });
+    expect(send).not.toHaveBeenCalled();
+    await request('listChats', undefined);
+    await request('openChats', undefined);
+    await request('readChat', { chatId: 'a' });
+    await request('startChat', { project: 'a', text: 'b', images: [] });
+    await request('sendMessage', { chatId: 'a', text: 'b', images: [] });
+    await request('stopChat', { chatId: 'a' });
+    expect(send).toHaveBeenCalledTimes(6);
+  });
+
   it('never sends what a phone may not ask', async () => {
     const { request, send, goOnline } = open();
     await goOnline();

@@ -36,7 +36,7 @@ const start = async () => {
     file: join(folder, 'antigravity.json'),
   });
   await makers.turnAntigravity(true);
-  const { models } = await makers.models();
+  const { models } = await makers.models({ fresh: false });
   const model = models.find(({ name }) => /low/i.test(name)) ?? models[0];
   if (!model) throw new Error('No models.');
   return { makers, model: model.id };
@@ -134,14 +134,15 @@ it.runIf(process.env.DEBRIEF_LIVE === '1')(
     const seen = await settle(chatId);
     expect(seen.last).toMatchObject({ text: expect.stringMatching(/red/i) });
 
-    const text = 'Run the command `node --version` once and tell what it says.';
+    const text =
+      'Run the command `npm install --help` once and tell what it says.';
     await chats.send({ ...how, chatId, text });
     const asking = await settle(chatId);
-    expect(asking.ask).toMatchObject({ detail: 'node --version' });
+    expect(asking.ask).toMatchObject({ detail: 'npm install --help' });
     asks.answer({ askId: asking.ask?.id ?? '', choice: 'once' });
     const ran = await settle(chatId);
     expect(ran.last).toMatchObject({
-      text: expect.stringContaining(process.version.slice(0, 4)),
+      text: expect.stringMatching(/install/i),
     });
 
     const change = 'Change the word in color.txt to green.';

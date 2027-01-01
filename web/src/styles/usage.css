@@ -27,6 +27,17 @@
   grid-auto-flow: column;
   gap: 24px 40px;
 }
+.usage h2 small {
+  margin-left: 10px;
+  color: var(--on-quiet);
+  font-weight: 400;
+  /* Or it makes the title higher. */
+  line-height: 1;
+  letter-spacing: 0;
+}
+.usage-makers + .problem {
+  margin-top: 24px;
+}
 .usage-maker > h2 {
   margin-bottom: 14px;
 }
@@ -170,7 +181,7 @@
   pointer-events: none;
 }
 /* Without the limits above it, a high popup would be cut off. */
-.usage-days:first-child .usage-popup {
+.usage:not(:has(> .usage-makers)) .usage-popup {
   bottom: min(var(--height) + 10px, 100% - 35px);
 }
 .usage-popup p {

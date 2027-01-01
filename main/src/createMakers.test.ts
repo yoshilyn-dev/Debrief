@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -57,14 +63,14 @@ it('has only Gemini without Claude, also with a Claude default', async () => {
   const makers = await open();
   await makers.turnAntigravity(true);
   await makers.setUsualModel('sonnet');
-  const { models, starts, start } = await makers.models();
+  const { models, starts, start } = await makers.models({ fresh: false });
   expect(models.map(({ id }) => id)).toEqual([HIGH, LOW]);
   expect(starts.claude).toBeNull();
   expect(start).toEqual(starts.antigravity);
   expect(await makers.findUsual()).toBe(start.model);
 
   await makers.setUsualModel(LOW);
-  expect((await makers.models()).start.model).toBe(LOW);
+  expect((await makers.models({ fresh: false })).start.model).toBe(LOW);
   expect(await makers.findUsual()).toBe(LOW);
 });
 
@@ -87,12 +93,14 @@ it('knows it when you connect Claude', async () => {
   expect(await makers.findUsual()).toBeNull();
   expect(await makers.usage()).toBe(LIMITS);
   expect(await makers.findTeamHow()).toBeUndefined();
-  expect((await makers.models()).starts.claude).toEqual(start);
+  expect((await makers.models({ fresh: false })).starts.claude).toEqual(start);
 });
 
 it('says what is missing without any account', async () => {
   const makers = await open();
-  await expect(makers.models()).rejects.toThrow('Connect Claude or Gemini');
+  await expect(makers.models({ fresh: false })).rejects.toThrow(
+    'Connect Claude or Gemini'
+  );
 });
 
 it('says why Gemini has no models, but stays quiet next to Claude', async () => {
@@ -100,7 +108,19 @@ it('says why Gemini has no models, but stays quiet next to Claude', async () => 
   writeFileSync(broken, '');
   await (await open()).turnAntigravity(true);
   const makers = await open(broken);
-  await expect(makers.models()).rejects.toThrow('gave no models');
+  await expect(makers.models({ fresh: true })).rejects.toThrow(
+    'gave no models'
+  );
   plan = 'max';
-  expect((await makers.models()).models).toEqual([SONNET]);
+  expect((await makers.models({ fresh: true })).models).toEqual([SONNET]);
+});
+
+it('asks Google for the default of an agent, also with a saved list', async () => {
+  const makers = await open();
+  await makers.turnAntigravity(true);
+  const runs = () => readFileSync(join(folder, 'model-runs'), 'utf8').length;
+  const before = runs();
+  writeFileSync(join(folder, 'models'), 'fake-low\tFake 1 (Low)\n');
+  expect(await makers.findUsual()).toBe(LOW);
+  expect(runs()).toBeGreaterThan(before);
 });

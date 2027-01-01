@@ -8,6 +8,9 @@ import type {
   RequestResult,
 } from '~shared/contract';
 
+/** Not for as long as the app is open, as a chat can be very big. */
+const CHAT_STAYS = 5 * 60_000;
+
 /** Events can arrive before the answer does, so they are kept and added. */
 const readChat = async (chatId: string) => {
   const early: OfficeEvent[] = [];
@@ -30,6 +33,7 @@ const useReadChat = <T>(
     enabled: chatId !== null,
     select,
     refetchInterval: every,
+    gcTime: CHAT_STAYS,
   });
 
 /** Everything but the live words, which would redraw the chat on each one. */

@@ -1,12 +1,11 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { AskSwarm } from '../AskSwarm/AskSwarm';
-import { Brief } from '../Brief/Brief';
-import { ThrowAway } from '../ThrowAway/ThrowAway';
-import { Words } from '../Words/Words';
+import { AskSwarm } from '../../../../../Comms/components/AskSwarm/AskSwarm';
+import { ThrowAway } from '../../../../../Comms/components/ThrowAway/ThrowAway';
+import { Words } from '../../../../../Comms/components/Words/Words';
 
-import { BackBar } from '~/components/BackBar/BackBar';
+import { Markdown } from '~/components/Markdown/Markdown';
 import { Problem } from '~/components/Problem/Problem';
 import { SWARM_NEEDS_GIT } from '~/constants/swarm';
 import { useStartSwarm, useTicketAction } from '~/hooks/queries/boardQueries';
@@ -29,10 +28,9 @@ type Props = {
   onRun: (run: TicketSchema['runs'][number]) => void;
   onChanges: () => void;
   onAnswered: () => void;
-  onShowAll: () => void;
 };
 
-export const TicketHead = ({
+export const TicketDetails = ({
   project,
   steps,
   ticket,
@@ -40,7 +38,6 @@ export const TicketHead = ({
   onRun,
   onChanges,
   onAnswered,
-  onShowAll,
 }: Props) => {
   const { mutate, isPending, error } = useTicketAction(project, onAnswered);
   useFocusBack(isPending);
@@ -67,9 +64,8 @@ export const TicketHead = ({
   const hasChanges = copies && isInFolder(ticket, steps);
 
   return (
-    <header className='comms-head'>
-      <BackBar to='All comms' onBack={onShowAll} />
-      <div className='comms-title'>
+    <div className='ticket-details'>
+      <div className='ticket-title'>
         <h2>{`Ticket ${id}`}</h2>
         {state === 'working' && (
           <button
@@ -128,7 +124,9 @@ export const TicketHead = ({
         <p className='used'>{`${describeUsed(runCount, tokens)} so far`}</p>
       )}
       {how && <p className='used'>{`Every agent uses ${how}`}</p>}
-      <Brief key={id} text={brief || wish} />
+      <div className='brief'>
+        <Markdown text={brief || wish} />
+      </div>
       {checks.length > 0 && (
         <ul className='check-list'>
           {checks.map(({ text, state }, index) => (
@@ -171,6 +169,6 @@ export const TicketHead = ({
           )}
         </div>
       )}
-    </header>
+    </div>
   );
 };

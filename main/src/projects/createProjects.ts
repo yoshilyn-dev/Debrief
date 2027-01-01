@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 
@@ -6,6 +5,7 @@ import { z } from 'zod';
 
 import { createStore } from '../createStore';
 import { isInside } from '../isInside';
+import { isFarAway, isThere } from '../isThere';
 
 import { readGit } from './readGit';
 
@@ -58,13 +58,14 @@ export const createProjects = (props: Props) => {
   const describe = async (
     path: string,
     lastUsed: number | null,
-    trusted: boolean
+    trusted: boolean,
+    asksGit = trusted
   ): Promise<ProjectSchema> => ({
     path,
     name: nameOf(path),
     lastUsed,
     trusted,
-    ...(trusted ? await readGit(path) : NO_GIT),
+    ...(asksGit ? await readGit(path) : NO_GIT),
   });
 
   const findLastUse = async () => {
@@ -90,21 +91,24 @@ export const createProjects = (props: Props) => {
       all.set(toKey(path), { path, at: Math.max(at, known?.at ?? 0) });
     }
     const gone = new Set(hidden);
-    const shown = [...all]
-      .filter(([key, { path }]) => !gone.has(key) && existsSync(path))
+    const wanted = [...all]
+      .filter(([key]) => !gone.has(key))
       .sort(([, a], [, b]) => b.at - a.at);
-    return shown.map(([key, { path }]) => ({
-      path,
-      lastUsed: used.get(key)?.at ?? null,
-      trusted: hasTrust(path),
-    }));
+    const shown = await Promise.all(
+      wanted.map(async ([key, { path }]) => {
+        if (!isFarAway(path) && !(await isThere(path))) return [];
+        const lastUsed = used.get(key)?.at ?? null;
+        return [{ path, lastUsed, trusted: hasTrust(path) }];
+      })
+    );
+    return shown.flat();
   };
 
   const list = async (): Promise<ProjectSchema[]> => {
     const shown = await listShown();
     return Promise.all(
       shown.map(({ path, lastUsed, trusted }) =>
-        describe(path, lastUsed, trusted)
+        describe(path, lastUsed, trusted, trusted && !isFarAway(path))
       )
     );
   };
@@ -143,7 +147,7 @@ export const createProjects = (props: Props) => {
     }));
 
   const check = async (path: string) => {
-    if (!existsSync(path)) {
+    if (!(await isThere(path))) {
       throw new Error(`The folder ${path} is no longer there.`);
     }
     const hasTrust = await readTrust();
