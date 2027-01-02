@@ -188,15 +188,24 @@
   gap: var(--gap);
   padding: 0 var(--pad) 18px;
 }
+/* Lets the light through. On the dark board it has the color of its title. */
+.column {
+  align-self: start;
+  padding: 0 10px 10px;
+  border-radius: 12px;
+  background: rgb(29 29 29 / 50%);
+}
 .column h2 {
   position: sticky;
   z-index: 1;
   top: 0;
-  margin: 0 -4px;
-  padding: 6px 4px 10px;
-  background: var(--board);
+  margin: 0 -10px;
+  padding: 10px 14px;
+  border-radius: 12px 12px 0 0;
+  background: #141414;
   color: var(--on-quiet);
-  font-size: 20px;
+  font-size: 18px;
+  line-height: 26px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -208,16 +217,10 @@
 .column ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 8px;
 }
 .slot {
   position: relative;
-}
-.perch {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  height: 42px;
 }
 .column > .problem,
 .done-view > .problem {
@@ -287,19 +290,21 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.perch .pal-name {
-  bottom: 6px;
+.ticket-foot .pal-name {
+  top: 50%;
   left: 40px;
   width: max-content;
-  max-width: 108px;
+  max-width: calc(var(--name) - 8px);
+  color: var(--faint);
+  transform: translateY(-50%);
 }
 .pal:hover .pal-name {
-  color: #fff;
+  color: var(--strong);
 }
 .pal[aria-pressed="true"] .pal-name {
-  background: var(--on);
-  box-shadow: 0 0 0 4px var(--on);
-  color: var(--ink);
+  background: var(--strong);
+  box-shadow: 0 0 0 4px var(--strong);
+  color: var(--card);
 }
 .pal.air .pal-name {
   opacity: 0;
@@ -322,35 +327,242 @@
   pointer-events: none;
 }
 
+/* The list item is the card. What you can press on it stands side by side. */
+.slot.open {
+  --card: #222221;
+  --faint: var(--on-quiet);
+  --strong: var(--on);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--on);
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+.slot.open:has(> .ticket:hover) {
+  --card: #2a2a2a;
+}
+.slot.yours {
+  --card: var(--on);
+  --faint: #565652;
+  --strong: var(--ink);
+  color: var(--ink);
+}
+.slot.yours:has(> .ticket:hover) {
+  --card: #fff;
+}
+.slot.open:has(> .ticket[aria-pressed="true"]) {
+  box-shadow:
+    0 0 0 2px var(--board),
+    0 0 0 4px var(--on);
+}
 .ticket {
-  --card: #232323;
-  position: relative;
   display: block;
   width: 100%;
-  padding: 12px 14px 13px;
+}
+.open > .ticket {
+  padding: 12px;
+  outline: 0;
+}
+/* The whole card opens the ticket, also below its text. */
+.open > .ticket::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+.open > .ticket:focus-visible::after {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+.ticket > strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.ticket > strong b {
+  margin-right: 2px;
+  color: var(--faint);
+  font-weight: 500;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ticket-how {
+  display: block;
+  margin-top: 4px;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.35;
+  opacity: 0.72;
+}
+.ticket-how::first-letter {
+  text-transform: uppercase;
+}
+.open .ticket-how,
+.ticket-note,
+.ticket-need,
+.run-model {
+  display: block;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.ticket-note,
+.run-model {
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.ticket-note {
+  color: var(--faint);
+}
+.run-model {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+.run-effort {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.run-effort i {
+  width: 3px;
+  height: 5px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.25;
+}
+.run-effort i:where(:nth-child(2)) {
+  height: 7px;
+}
+.run-effort i:where(:nth-child(3)) {
+  height: 9px;
+}
+.run-effort i:where(:nth-child(4)) {
+  height: 11px;
+}
+.run-effort i:where(:nth-child(5)) {
+  height: 13px;
+}
+.run-effort .on {
+  background: var(--model);
+  opacity: 1;
+}
+.yours .run-effort .on {
+  background: color-mix(in srgb, var(--model) 78%, #000);
+}
+.ticket-foot {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 0;
+  margin: 0 12px;
+  padding-bottom: 12px;
+  container-type: inline-size;
+  pointer-events: none;
+}
+/* Its name hangs next to it, so this keeps the room for it. */
+.ticket-foot .pal {
+  --name: min(150px, 100cqw - 32px);
+  margin-right: var(--name);
+}
+.ticket-foot .pal:not(:last-child) {
+  --name: min(150px, 100cqw - 118px);
+}
+.check-bars {
+  display: flex;
+  flex: 0 0 78px;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.check-bars:first-child {
+  flex: 0 1 120px;
+  margin-left: 0;
+}
+@container (max-width: 184px) {
+  .ticket-foot .pal:not(:last-child) {
+    --name: calc(100cqw - 32px);
+  }
+  .check-bars {
+    flex: 0 1 120px;
+    margin-left: 0;
+  }
+}
+.bars {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(4px, 1fr));
+  gap: 3px 2px;
+}
+.bars i {
+  height: 5px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.25;
+}
+.bars .passed {
+  opacity: 1;
+}
+.bars .failed {
+  background: repeating-linear-gradient(
+    135deg,
+    currentColor 0 2px,
+    transparent 2px 4px
+  );
+  opacity: 1;
+}
+.ticket-answer {
+  position: relative;
+  padding: 0 12px 12px;
+}
+.ticket-answer fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ticket-answer .button {
+  flex: 1 1 auto;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  white-space: normal;
+}
+.ticket-answer .problem {
+  margin-top: 10px;
+  padding: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+/* The Replay button stands on the card, but is not a part of it. */
+.ticket.done {
+  --card: #161616;
+  position: relative;
+  padding: 12px 14px 46px;
   background: var(--card);
   border-radius: 10px;
+  color: var(--on-quiet);
   isolation: isolate;
   outline-offset: -5px;
   transition:
     background-color 0.3s,
     color 0.3s;
-}
-.ticket:hover {
-  --card: #303030;
-}
-.ticket.now {
-  --card: var(--on);
-  color: var(--ink);
-}
-.ticket.now:hover {
-  --card: #fff;
-}
-/* The Replay button stands on the card, but is not a part of it. */
-.ticket.done {
-  --card: #161616;
-  padding-bottom: 46px;
-  color: var(--on-quiet);
 }
 .ticket.done:hover {
   --card: #232323;
@@ -370,9 +582,13 @@
 .replay-ticket:hover {
   background: #3a3a3a;
 }
-.ticket > b {
+.ticket.done > b {
   display: block;
   font: 600 17px / 24px var(--sans);
+}
+.ticket.done > strong {
+  margin-top: 3px;
+  line-height: 1.25;
 }
 .ticket-route {
   position: absolute;
@@ -386,77 +602,11 @@
   white-space: nowrap;
   opacity: 0.72;
 }
-.ticket > strong {
-  display: -webkit-box;
-  margin-top: 3px;
-  overflow: hidden;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-.ticket-how {
-  display: block;
-  margin-top: 4px;
-  font-weight: 500;
-  font-size: 13px;
-  line-height: 1.35;
-  opacity: 0.72;
-}
-.ticket-how::first-letter {
-  text-transform: uppercase;
-}
-.ticket code {
-  display: -webkit-box;
-  margin: 8px -12px 0 0;
-  padding-right: 12px;
-  overflow: hidden;
-  font-size: 12.5px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-.ticket code::after {
-  display: inline-block;
-  width: 0.55em;
-  height: 1em;
-  margin: 0 -1.1em 0 4px;
-  background: currentColor;
-  vertical-align: -0.12em;
-  animation: caret 1s steps(1) infinite;
-  content: "";
-}
-@keyframes caret {
-  50% {
-    opacity: 0;
-  }
-}
-.ticket-note {
-  display: block;
-  margin-top: 6px;
-  font-weight: 600;
-  font-size: 13px;
-  line-height: 1.35;
-}
-.ticket .need {
-  display: block;
-  margin: 11px -6px -5px;
-  padding: 5px 8px 7px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--on);
-  font-weight: 600;
-  font-size: 14px;
-  line-height: 1.35;
-}
 /* A gradient here would make the window stand still the first time. */
-.ticket[aria-pressed="true"] {
+.ticket.done[aria-pressed="true"] {
   background-color: #8a8a86;
 }
-.ticket[aria-pressed="true"]::before {
+.ticket.done[aria-pressed="true"]::before {
   position: absolute;
   z-index: -1;
   inset: 4px;
@@ -543,13 +693,27 @@
     margin: 4px 18px 12px;
     padding: 10px 12px 10px 18px;
   }
-  .perch .pal-name {
-    max-width: 90px;
-    font-size: 13px;
+  .column {
+    padding: 0 6px 6px;
   }
   .column h2 {
-    font-size: 17px;
+    margin: 0 -6px;
+    padding: 8px 10px;
+    font-size: 16px;
     line-height: 24px;
+  }
+  .open > .ticket {
+    padding: 10px;
+  }
+  .ticket-foot {
+    margin: 0 10px;
+    padding-bottom: 10px;
+  }
+  .ticket-answer {
+    padding: 0 10px 10px;
+  }
+  .ticket-foot .pal-name {
+    font-size: 13px;
   }
 }
 /* The open Run drawer lies over the board here, and would cover its end. */
@@ -569,10 +733,10 @@
   .limit-pop,
   .limit-card,
   .ticket-panel,
-  .pal.cheer .mascot,
-  .ticket code::after {
+  .pal.cheer .mascot {
     animation: none;
   }
+  .slot.open,
   .ticket,
   .column h2 {
     transition: none;

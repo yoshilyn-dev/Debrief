@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0 (beta)
+## 1.0.0
 
 ### New
 
@@ -12,6 +12,8 @@
 
 ### Better
 
+- **A calmer board:** only a ticket that needs you is white. Each card shows
+  which model works on it, and you answer a short question or merge right there.
 - **Gemini asks much less:** it goes on by itself, also with its own test
   scripts. It still asks before it deletes, overwrites, stops, installs or sends
   something, and when Debrief can't tell what a command does.

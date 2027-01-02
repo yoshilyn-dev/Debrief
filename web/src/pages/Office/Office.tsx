@@ -220,7 +220,19 @@ export const Office = () => {
     { agent, chatId }: TicketSchema['runs'][number],
     ticket: number
   ) => setView({ kind: 'run', agent, chatId, ticket });
-  const showChanges = (ticket: number) => setView({ kind: 'changes', ticket });
+  const showChanges = (ticket: number) => showView({ kind: 'changes', ticket });
+  const goToNeed = (ticket: number, isOwn: boolean) => {
+    flushSync(() => {
+      showView(COMMS);
+      setSelected((now) => (now?.kind === 'agent' ? null : now));
+    });
+    const card = box.current?.querySelector<HTMLElement>(
+      `[data-need="${ticket}"]`
+    );
+    const own = isOwn && card?.querySelector<HTMLElement>('[type="text"]');
+    card?.scrollIntoView({ block: 'start' });
+    (own || card)?.focus({ preventScroll: true });
+  };
   const goToMessage = () => {
     // Not `showView`: an answer can be late, and you may be in Chats by then.
     flushSync(() => setView(COMMS));
@@ -382,6 +394,7 @@ export const Office = () => {
                 onReplay={(ticket) => showView({ kind: 'replay', ticket })}
                 onRun={showRun}
                 onChanges={showChanges}
+                onComms={goToNeed}
                 onAnswered={goToMessage}
                 onSetup={() => openSetup(null)}
               />

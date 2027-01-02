@@ -48,43 +48,50 @@ export const Needs = ({
   return (
     <div className='needs' onClickCapture={keepSteady}>
       {cards.map(({ key, ticket, agent, ask, more }) => (
-        <Speaker
+        // Answer on the card of the ticket comes here, with the focus.
+        <section
           key={key}
-          agent={agent}
-          maker={ticket.runs.findLast((run) => run.agent === agent)?.maker}
-          mascot={chooseMascot(agent, flow)}
-          pose='ask'
-          to='you'
+          data-need={ticket.id}
+          aria-label={`Ticket ${ticket.id} needs you`}
+          tabIndex={-1}
         >
-          {ask ? (
-            <Ask
-              ask={ask}
-              who={nameAgent(agent)}
-              more={more}
-              onAnswered={onAnswered}
-            />
-          ) : (
-            <section className='ask' aria-label={`Ticket ${ticket.id}`}>
-              {ticket.need === 'merge' ? (
-                <MergeCard
-                  project={project}
-                  ticket={ticket}
-                  copies={copies}
-                  onChanges={onChanges}
-                  onAnswered={onAnswered}
-                />
-              ) : (
-                <NeedCard
-                  project={project}
-                  steps={steps}
-                  ticket={ticket}
-                  copies={copies}
-                  onAnswered={onAnswered}
-                />
-              )}
-            </section>
-          )}
-        </Speaker>
+          <Speaker
+            agent={agent}
+            maker={ticket.runs.findLast((run) => run.agent === agent)?.maker}
+            mascot={chooseMascot(agent, flow)}
+            pose='ask'
+            to='you'
+          >
+            {ask ? (
+              <Ask
+                ask={ask}
+                who={nameAgent(agent)}
+                more={more}
+                onAnswered={onAnswered}
+              />
+            ) : (
+              <section className='ask' aria-label={`Ticket ${ticket.id}`}>
+                {ticket.need === 'merge' ? (
+                  <MergeCard
+                    project={project}
+                    ticket={ticket}
+                    copies={copies}
+                    onChanges={onChanges}
+                    onAnswered={onAnswered}
+                  />
+                ) : (
+                  <NeedCard
+                    project={project}
+                    steps={steps}
+                    ticket={ticket}
+                    copies={copies}
+                    onAnswered={onAnswered}
+                  />
+                )}
+              </section>
+            )}
+          </Speaker>
+        </section>
       ))}
     </div>
   );

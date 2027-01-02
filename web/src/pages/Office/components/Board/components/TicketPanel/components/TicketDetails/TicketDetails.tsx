@@ -23,6 +23,8 @@ import { DONE } from '~shared/steps';
 type Props = {
   project: string;
   steps: StepSchema[];
+  /** Empty when it has none yet, or when it is gone. */
+  route: string;
   ticket: BoardTicket;
   copies: boolean;
   onRun: (run: TicketSchema['runs'][number]) => void;
@@ -33,6 +35,7 @@ type Props = {
 export const TicketDetails = ({
   project,
   steps,
+  route,
   ticket,
   copies,
   onRun,
@@ -42,7 +45,7 @@ export const TicketDetails = ({
   const { mutate, isPending, error } = useTicketAction(project, onAnswered);
   useFocusBack(isPending);
   const { id, title, step, state, rounds, brief, wish, checks } = ticket;
-  const { runCount, tokens, canSwarm } = ticket;
+  const { runCount, tokens, canSwarm, act } = ticket;
   const runs = ticket.runs.filter(
     ({ chatId }, index) =>
       ticket.runs.findLastIndex((run) => run.chatId === chatId) === index
@@ -120,6 +123,12 @@ export const TicketDetails = ({
       {swarm.error && (
         <Problem text='The swarm could not start.' error={swarm.error} />
       )}
+      {act && state === 'working' && (
+        <p className='ticket-act'>
+          <code>{act}</code>
+        </p>
+      )}
+      {route && <p className='used'>{`Route: ${route}`}</p>}
       {(runCount > 0 || tokens > 0) && (
         <p className='used'>{`${describeUsed(runCount, tokens)} so far`}</p>
       )}

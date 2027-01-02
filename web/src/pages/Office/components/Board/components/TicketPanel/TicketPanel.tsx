@@ -3,11 +3,12 @@ import { TicketDetails } from './components/TicketDetails/TicketDetails';
 import { LineIcon } from '~/components/LineIcon/LineIcon';
 import { Problem } from '~/components/Problem/Problem';
 import { useTicketQuery } from '~/hooks/queries/boardQueries';
-import type { StepSchema, TicketSchema } from '~shared/board';
+import type { RouteSchema, StepSchema, TicketSchema } from '~shared/board';
 
 type Props = {
   project: string;
   steps: StepSchema[];
+  routes: RouteSchema[];
   id: number;
   copies: boolean;
   onRun: (run: TicketSchema['runs'][number], ticket: number) => void;
@@ -19,6 +20,7 @@ type Props = {
 export const TicketPanel = ({
   project,
   steps,
+  routes,
   id,
   copies,
   onRun,
@@ -46,6 +48,7 @@ export const TicketPanel = ({
           key={id}
           project={project}
           steps={steps}
+          route={routes.find((one) => one.id === ticket.route)?.name ?? ''}
           ticket={ticket}
           copies={copies}
           onRun={(run) => onRun(run, id)}

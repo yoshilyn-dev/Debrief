@@ -638,6 +638,7 @@ export const createBoards = (props: Props) => {
     try {
       const { write, lost, replaced, ...plan } = await prepare(board, run);
       const { chatId, step, job } = plan;
+      const { model, effort } = plan.agent;
       const asked = find(board, ticket);
       const isNew = asked.cut !== step;
       const isAgain = asked.isBack && job === 'build';
@@ -647,7 +648,9 @@ export const createBoards = (props: Props) => {
       if (run.ended || closing) return settle(board, run, { kind: 'stopped' });
       const now = find(board, ticket);
       const others = now.runs.filter((each) => each.chatId !== replaced);
-      const runs = [...others, { agent, step, chatId, maker: run.maker }];
+      const known = model === 'inherit' ? {} : { model };
+      const how = { maker: run.maker, ...known, effort };
+      const runs = [...others, { agent, step, chatId, ...how }];
       const runCount = now.runCount + (isNew ? 1 : 0);
       const hasActed = !isNew && now.hasActed;
       edit(board, ticket, { runs, runCount, cut: step, before, hasActed });

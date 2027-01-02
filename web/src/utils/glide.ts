@@ -37,18 +37,22 @@ const move = (element: HTMLElement, points: string[], timing: object) =>
 export const glide = (box: HTMLElement, before: Places) => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
+  const moved = new Set<Element>();
   for (const ticket of findAll(box, '.ticket')) {
     const was = before.get(ticket.dataset.key ?? '');
+    const row = ticket.parentElement;
+    if (!row) continue;
     if (!was) {
-      ticket.animate(
-        [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0)' }],
+      // Wider than the card, or it would cut what sticks out of it.
+      row.animate(
+        [{ clipPath: 'inset(-50px -50px 100%)' }, { clipPath: 'inset(-50px)' }],
         { duration: 420, easing: SLIDE.easing }
       );
       continue;
     }
     const away = measureAway(ticket, was);
-    const row = ticket.parentElement;
-    if (!row || !isAway(away)) continue;
+    if (!isAway(away)) continue;
+    moved.add(row);
     move(row, [`translate(${away.x}px, ${away.y}px)`, 'none'], SLIDE);
   }
 
@@ -56,10 +60,10 @@ export const glide = (box: HTMLElement, before: Places) => {
   for (const pal of findAll(box, '.pal')) {
     const was = before.get(pal.dataset.key ?? '');
     const away = was && measureAway(pal, was);
-    if (!away || !isAway(away)) continue;
+    const row = pal.closest('.slot');
+    // The text above it can change too, and that is no reason to jump.
+    if (!away || !isAway(away) || !row || !moved.has(row)) continue;
     move(pal, createArc(away.x, away.y), { duration: JUMP_TAKES });
-    pal
-      .closest('.slot')
-      ?.animate([{ zIndex: 5 }, { zIndex: 5 }], { duration: JUMP_TAKES });
+    row.animate([{ zIndex: 5 }, { zIndex: 5 }], { duration: JUMP_TAKES });
   }
 };

@@ -36,7 +36,7 @@ describe('savedBoardSchema', () => {
     expect(read({ at: 5, builder: 'backend' })?.changedAt).toBe(5);
     expect(read({ at: 5, changedAt: 9 })?.changedAt).toBe(9);
   });
-  it('opens runs and words from before they had a maker', () => {
+  it('opens runs and words from before they had a maker or a model', () => {
     const run = { agent: 'ann', step: 'doing', chatId: 'x' };
     expect(read({ runs: [run] })?.runs).toEqual([run]);
     const said = {

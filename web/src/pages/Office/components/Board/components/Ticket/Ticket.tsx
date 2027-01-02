@@ -1,81 +1,119 @@
-import type { ReactNode } from 'react';
+import {
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+  useRef,
+} from 'react';
 
-import { Checks } from '../../../Checks/Checks';
+import { CheckBars } from './components/CheckBars/CheckBars';
+import { TicketAnswer } from './components/TicketAnswer/TicketAnswer';
 
-import { describeRounds } from '~/utils/describeRounds';
+import type { Answer } from '~/utils/chooseAnswer';
+import { chooseNote } from '~/utils/chooseNote';
+import { describeRunModel } from '~/utils/describeRunModel';
 import { describeTicketHow } from '~/utils/describeTicketHow';
 import type { BoardTicket } from '~/utils/findTicketOf';
-import { isLive } from '~/utils/isLive';
 import { joinWords } from '~/utils/joinWords';
-import { DONE } from '~shared/steps';
+import { EFFORTS } from '~shared/efforts';
 
 type Props = {
+  project: string;
   ticket: BoardTicket;
-  /** Empty when there is only one. */
-  route: string;
+  /** Empty when it does not need you, and then there is no `answer`. */
   need: string;
+  answer: Answer | null;
   nearLimit: string;
   restsUntil: string;
   selected: boolean;
+  keepSteady: (event: MouseEvent) => void;
   onSelect: (ticket: number) => void;
-  onReplay: (ticket: number) => void;
+  onMerged: () => void;
+  onChanges: (ticket: number) => void;
+  onComms: (ticket: number, isOwn: boolean) => void;
   children: ReactNode;
 };
 
 export const Ticket = ({
+  project,
   ticket,
-  route,
   need,
+  answer,
   nearLimit,
   restsUntil,
   selected,
+  keepSteady,
   onSelect,
-  onReplay,
+  onMerged,
+  onChanges,
+  onComms,
   children,
 }: Props) => {
-  const { id, title, step, state, act, checks, rounds } = ticket;
-  const { waitsFor, ready } = ticket;
-  const done = step === DONE;
-  const now = isLive(ticket);
-  const back = describeRounds(rounds);
-  const how = describeTicketHow(ticket);
+  const opener = useRef<HTMLButtonElement>(null);
+  const { id, title, state, checks } = ticket;
+  const isLive = need !== '' || state === 'working';
+  const model = isLive ? describeRunModel(ticket) : null;
+  const how = isLive ? '' : describeTicketHow(ticket);
+  const note = need ? '' : chooseNote(ticket, { nearLimit, restsUntil });
+  const others = answer?.kind === 'merge' ? answer.others : [];
 
   return (
-    <li className='slot'>
-      {children && <div className='perch'>{children}</div>}
+    <li className={need ? 'slot open yours' : 'slot open'}>
       <button
+        ref={opener}
         type='button'
-        className={`ticket${now ? ' now' : ''}${done ? ' done' : ''}`}
+        className='ticket'
         data-key={`ticket ${id}`}
         aria-pressed={selected}
         onClick={() => onSelect(id)}
       >
-        <b>{id}</b>
-        {route && <span className='ticket-route'>{route}</span>}
-        <strong>{title}</strong>
+        <strong>
+          <b>{id}</b> {title}
+        </strong>
+        {model && (
+          <span
+            className='run-model'
+            style={{ '--model': model.color } as CSSProperties}
+          >
+            {model.bars > 0 && (
+              <span className='run-effort' aria-hidden='true'>
+                {EFFORTS.map((effort, index) => (
+                  <i key={effort} className={index < model.bars ? 'on' : ''} />
+                ))}
+              </span>
+            )}
+            <span>{model.text}</span>
+          </span>
+        )}
         {how && <span className='ticket-how'>{how}</span>}
-        {act && state === 'working' && !need && <code>{act}</code>}
-        {!done && back && <span className='ticket-note'>{back}</span>}
-        {waitsFor.length > 0 && (
-          <span className='ticket-note'>{`Waits for ${joinWords(waitsFor)}`}</span>
+        {need && (
+          <span className='ticket-need'>
+            {answer?.kind === 'options' ? answer.question.question : need}
+          </span>
         )}
-        {restsUntil && !waitsFor.length && (
-          <span className='ticket-note'>{`Waits until ${restsUntil}`}</span>
+        {others.length > 0 && (
+          <span className='ticket-note'>{`Together with ${joinWords(others)}`}</span>
         )}
-        {ready && <span className='ticket-note'>{ready}</span>}
-        {!done && nearLimit && <span className='ticket-note'>{nearLimit}</span>}
-        {!done && checks.length > 0 && <Checks checks={checks} />}
-        {need && <span className='need'>{need}</span>}
+        {note && <span className='ticket-note'>{note}</span>}
       </button>
-      {done && (
-        <button
-          type='button'
-          className='replay-ticket'
-          aria-label={`Replay ticket ${id}`}
-          onClick={() => onReplay(id)}
-        >
-          Replay
-        </button>
+      {(children || checks.length > 0) && (
+        <div className='ticket-foot'>
+          {children}
+          {checks.length > 0 && <CheckBars checks={checks} />}
+        </div>
+      )}
+      {answer && (
+        <TicketAnswer
+          key={answer.kind === 'options' ? answer.askId : answer.kind}
+          project={project}
+          ticket={id}
+          answer={answer}
+          keepSteady={keepSteady}
+          // These buttons go away, and would take the focus with them.
+          onChosen={() => opener.current?.focus({ preventScroll: true })}
+          onMerged={onMerged}
+          onChanges={() => onChanges(id)}
+          onComms={(isOwn) => onComms(id, isOwn)}
+        />
       )}
     </li>
   );

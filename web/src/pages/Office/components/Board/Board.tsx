@@ -5,6 +5,7 @@ import { Motion } from '../Stage/components/Motion/Motion';
 import { Stage } from '../Stage/Stage';
 
 import { type BoardView, BoardViews } from './components/BoardViews/BoardViews';
+import { DoneTicket } from './components/DoneTicket/DoneTicket';
 import { LimitNote } from './components/LimitNote/LimitNote';
 import { NoTeam } from './components/NoTeam/NoTeam';
 import { StepTickets } from './components/StepTickets/StepTickets';
@@ -17,6 +18,8 @@ import { Mascot } from '~/components/Mascot/Mascot';
 import { Problem } from '~/components/Problem/Problem';
 import { useBoardQuery } from '~/hooks/queries/boardQueries';
 import { useSetupQuery } from '~/hooks/queries/setupQueries';
+import { useSteadyClicks } from '~/hooks/useSteadyClicks';
+import { chooseAnswer } from '~/utils/chooseAnswer';
 import { chooseMascot } from '~/utils/chooseMascot';
 import { describeNearLimit } from '~/utils/describeNearLimit';
 import { describeNeed } from '~/utils/describeNeed';
@@ -25,6 +28,7 @@ import { findAgentOn } from '~/utils/findAgentOn';
 import type { BoardTicket } from '~/utils/findTicketOf';
 import { formatUntil } from '~/utils/formatUntil';
 import { hasTeam } from '~/utils/hasTeam';
+import { listNeeds } from '~/utils/listNeeds';
 import type { SaidSchema, TicketSchema } from '~shared/board';
 import { isResting } from '~shared/isResting';
 import { DONE } from '~shared/steps';
@@ -39,6 +43,8 @@ type Props = {
   onReplay: (ticket: number) => void;
   onRun: (run: TicketSchema['runs'][number], ticket: number) => void;
   onChanges: (ticket: number) => void;
+  /** Shows the card of this ticket in Live comms. */
+  onComms: (ticket: number, isOwn: boolean) => void;
   onAnswered: () => void;
   onSetup: () => void;
 };
@@ -50,6 +56,7 @@ export const Board = ({
   onReplay,
   onRun,
   onChanges,
+  onComms,
   onAnswered,
   onSetup,
 }: Props) => {
@@ -62,6 +69,9 @@ export const Board = ({
   const done = findStep(DONE)?.count;
   const cheering = useCheer(done);
   useMail(box, board?.said ?? NOTHING_SAID);
+  const needs = listNeeds(board ? [board] : []).map(({ key }) => key);
+  // Answering one moves the others, under a mouse that may click again.
+  const keepSteady = useSteadyClicks([view, ...needs].join());
 
   const failed = [setupQuery, boardQuery].find(({ isError }) => isError);
   if (!board || !setup) {
@@ -125,22 +135,39 @@ export const Board = ({
     );
   };
   const renderTicket = (ticket: BoardTicket) => {
-    const { id, state } = ticket;
+    const { id, step } = ticket;
+    const isSelected = selected?.kind === 'ticket' && selected.id === id;
+    if (step === DONE) {
+      const route =
+        routes.length > 1 && routes.find((one) => one.id === ticket.route);
+      return (
+        <DoneTicket
+          key={id}
+          ticket={ticket}
+          route={route ? route.name : ''}
+          selected={isSelected}
+          onSelect={selectTicket}
+          onReplay={onReplay}
+        />
+      );
+    }
     const agent = findAgentOn(ticket, board);
     const need = describeNeed(ticket, board.asks);
-    const route =
-      routes.length > 1 && routes.find((one) => one.id === ticket.route);
     return (
       <Ticket
         key={id}
+        project={project}
         ticket={ticket}
-        route={route ? route.name : ''}
         need={need}
+        answer={chooseAnswer(ticket, board.asks)}
         nearLimit={describeNearLimit(ticket, flow)}
-        restsUntil={state === 'waiting' ? restsUntil : ''}
-        selected={selected?.kind === 'ticket' && selected.id === id}
+        restsUntil={restsUntil}
+        selected={isSelected}
+        keepSteady={keepSteady}
         onSelect={selectTicket}
-        onReplay={onReplay}
+        onMerged={onAnswered}
+        onChanges={onChanges}
+        onComms={onComms}
       >
         {agent && renderPal(agent, id, need !== '')}
       </Ticket>
@@ -239,6 +266,7 @@ export const Board = ({
           <TicketPanel
             project={project}
             steps={steps}
+            routes={routes}
             id={selected.id}
             copies={board.copies}
             onRun={onRun}

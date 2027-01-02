@@ -152,6 +152,9 @@ export const ticketSchema = z.object({
       chatId: z.string(),
       /** Whose model it ran on. Older ones do not know it, here and below. */
       maker: z.enum(MAKERS).optional(),
+      /** What it ran with. No model: Claude Code chose it. */
+      model: z.string().optional(),
+      effort: z.enum(EFFORTS).nullable().optional(),
     })
   ),
   at: z.number(),

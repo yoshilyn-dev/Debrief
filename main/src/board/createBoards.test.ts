@@ -363,6 +363,41 @@ describe('createBoards', () => {
   it('leaves the model to Claude Code without a default', async () => {
     setModel('translator', 'inherit');
     expect((await startOne()).options.model).toBeUndefined();
+    const [ticket] = await readTickets(boards, project);
+    expect(ticket?.runs).toHaveLength(1);
+    expect(ticket?.runs[0]).not.toHaveProperty('model');
+  });
+
+  it('keeps the model and effort that an agent ran with', async () => {
+    flow = { ...flow, atOnce: 1 };
+    await boards.create({ project, text: 'One', model: 'opus', effort: null });
+    (await at('translator')).hand(SPEC);
+    await at('project-manager');
+    const [own] = await readTickets(boards, project);
+    expect(own?.runs).toMatchObject([
+      { agent: 'translator', model: 'opus', effort: null },
+      { agent: 'project-manager', model: 'opus', effort: 'medium' },
+    ]);
+  });
+
+  it('keeps the own model and effort of an agent, or the default', async () => {
+    usual = GEMINI;
+    setModel('translator', 'inherit');
+    (await startOne()).hand(SPEC);
+    await at('project-manager');
+    const [ticket] = await readTickets(boards, project);
+    expect(ticket?.runs).toMatchObject([
+      { agent: 'translator', model: GEMINI, effort: null },
+      { agent: 'project-manager', model: 'sonnet', effort: 'medium' },
+    ]);
+  });
+
+  it('keeps an effort that you chose for the ticket', async () => {
+    const how = { model: 'opus', effort: 'max' } as const;
+    await boards.create({ project, text: 'A file please', ...how });
+    await at('translator');
+    const [ticket] = await readTickets(boards, project);
+    expect(ticket?.runs).toMatchObject([{ agent: 'translator', ...how }]);
   });
 
   it('starts a new conversation only when the maker changed', async () => {
